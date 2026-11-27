@@ -7,6 +7,7 @@ interface ResultsTableProps {
   columns: string[];
   rows: Record<string, any>[];
   rowCount: number;
+  truncated?: boolean;
   executionTimeMs: number;
   onExportClick: () => void;
 }
@@ -15,6 +16,7 @@ export default function ResultsTable({
   columns,
   rows,
   rowCount,
+  truncated,
   executionTimeMs,
   onExportClick
 }: ResultsTableProps) {
@@ -83,6 +85,12 @@ export default function ResultsTable({
           </button>
         </div>
       </div>
+
+      {truncated && (
+        <p className="mb-3 px-3 py-2 rounded-lg bg-amber-950/40 border border-amber-900/60 text-amber-300 text-xs">
+          Showing only the first {rowCount} rows. The query returned more; add a filter or LIMIT to narrow it.
+        </p>
+      )}
 
       {/* Table Container */}
       <div className="flex-1 overflow-x-auto rounded-xl border border-[#2b2b27] bg-[#111110] max-h-[400px]">

@@ -60,6 +60,7 @@ export interface QueryResponse {
     columns: string[];
     rows: Record<string, any>[];
     row_count: number;
+    truncated?: boolean;
     execution_time_ms: number;
     visualization?: {
       recommended_chart: 'bar' | 'pie' | 'line' | 'area' | 'table';

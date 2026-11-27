@@ -60,6 +60,16 @@ Try: *"Top 5 products by total sales revenue"*, *"Average salary per corporate d
 *"Show students with CGPA greater than 8"*, *"List low stock products under 50 units"*.
 Then try *"drop the students table"* to see the safety validator block it.
 
+## Safe execution
+
+Every query that passes the validator runs with these limits:
+
+* **Time limit:** cancelled after 5 seconds (`QUERY_TIMEOUT_MS`).
+* **Row cap:** at most 1,000 rows are returned, and the dashboard says when a result was cut (`QUERY_MAX_ROWS`).
+* **Read-only:** on PostgreSQL, queries run in a read-only transaction as the `text2sql_reader` role, which can only
+  `SELECT` and cannot read the query history. A new database creates the role automatically. For an existing one, run
+  `bash scripts/create_reader_role.sh` once.
+
 ## Local development (without Docker)
 
 Needs Python 3.11+, Node 20+ and a running PostgreSQL (for example `docker compose up postgres`).
@@ -83,7 +93,7 @@ If PostgreSQL is not reachable, the backend falls back to a local SQLite copy so
 
 ```bash
 cd backend
-PYTHONPATH=. python -m pytest -q        # 56 tests: SQL validator, RAG, schema hints, evaluation metrics
+PYTHONPATH=. python -m pytest -q        # 62 tests: SQL validator, query limits, RAG, schema hints, evaluation metrics
 cd ../frontend && npm run lint && npm run build
 ```
 

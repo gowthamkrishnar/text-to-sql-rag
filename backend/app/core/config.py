@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     def DATABASE_URL(self) -> str:
         return f"postgresql+psycopg2://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
 
+    # Safe execution limits for generated / user-edited SQL
+    QUERY_TIMEOUT_MS: int = 5000             # a query running longer than this is cancelled
+    QUERY_MAX_ROWS: int = 1000               # at most this many rows are returned
+    # Read-only database role used to run queries (created by database/reader_role.sql).
+    # If it cannot log in, queries still run on the main user inside a read-only transaction.
+    POSTGRES_READER_USER: str = "text2sql_reader"
+    POSTGRES_READER_PASSWORD: str = "readerpassword"
+
     # Google Gemini AI Model Settings
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")

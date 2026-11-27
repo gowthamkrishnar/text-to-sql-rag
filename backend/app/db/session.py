@@ -83,7 +83,33 @@ def _seed_sqlite_db(engine_obj):
         conn.commit()
 
 
+def initialize_reader_engine(main_engine):
+    """
+    Engine used to run generated SQL. On PostgreSQL it logs in as the read-only role; if that
+    role is missing, or on the SQLite fallback, it returns the main engine.
+    """
+    if main_engine.dialect.name != "postgresql" or not settings.POSTGRES_READER_USER:
+        return main_engine
+    try:
+        url = main_engine.url.set(
+            username=settings.POSTGRES_READER_USER,
+            password=settings.POSTGRES_READER_PASSWORD,
+        )
+        eng = create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=20)
+        with eng.connect() as conn:
+            conn.execute(text("SELECT 1;"))
+        logger.info("Queries will run as the read-only database role.")
+        return eng
+    except Exception as e:
+        logger.warning(
+            f"Read-only role unavailable ({e}). Queries will use the main database user. "
+            "Run scripts/create_reader_role.sh to create it."
+        )
+        return main_engine
+
+
 engine = initialize_engine()
+reader_engine = initialize_reader_engine(engine)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

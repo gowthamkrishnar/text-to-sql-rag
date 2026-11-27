@@ -1,10 +1,12 @@
 import time
 import logging
+from contextlib import contextmanager
 from typing import Dict, Any, List
 from decimal import Decimal
 import datetime
 from sqlalchemy import text
-from app.db.session import engine
+from app.core.config import settings
+from app.db.session import reader_engine
 from app.services.sql_validator import sanitize_and_validate_sql, SQLValidationError
 
 logger = logging.getLogger(__name__)
@@ -34,14 +36,25 @@ class SQLExecutorService:
                 "violation_type": "SQL_VALIDATION_ERROR"
             }
         
+        max_rows = settings.QUERY_MAX_ROWS
+        timeout_ms = settings.QUERY_TIMEOUT_MS
+
         try:
-            with engine.connect() as connection:
-                result = connection.execute(text(validated_sql))
-                
+            # Closing the connection rolls the transaction back, which also clears the SET LOCAL.
+            with reader_engine.connect() as connection, self._limits(connection, timeout_ms):
+                # stream_results: a server-side cursor, so rows beyond the cap are never loaded
+                result = connection.execute(
+                    text(validated_sql), execution_options={"stream_results": True}
+                )
+
                 # Fetch metadata
                 columns = list(result.keys())
-                raw_rows = result.fetchall()
-                
+                # One extra row tells us whether the result was cut
+                raw_rows = result.fetchmany(max_rows + 1)
+                truncated = len(raw_rows) > max_rows
+                raw_rows = raw_rows[:max_rows]
+                result.close()
+
                 elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
                 
                 # Format rows as dicts for JSON API response
@@ -70,6 +83,7 @@ class SQLExecutorService:
                     "columns": columns,
                     "rows": rows,
                     "row_count": len(rows),
+                    "truncated": truncated,
                     "execution_time_ms": elapsed_ms,
                     "visualization": chart_recommendation,
                     "error": None
@@ -78,6 +92,13 @@ class SQLExecutorService:
         except Exception as e:
             elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
             logger.error(f"Database execution error: {e}")
+            if self._is_timeout(e):
+                message = (
+                    f"Query stopped: it ran longer than {timeout_ms / 1000:g} seconds. "
+                    "Try filtering the data or joining fewer tables."
+                )
+            else:
+                message = f"Database Execution Error: {str(e)}"
             return {
                 "success": False,
                 "blocked": False,
@@ -87,8 +108,34 @@ class SQLExecutorService:
                 "row_count": 0,
                 "execution_time_ms": elapsed_ms,
                 "visualization": None,
-                "error": f"Database Execution Error: {str(e)}"
+                "error": message
             }
+
+    @contextmanager
+    def _limits(self, connection, timeout_ms: int):
+        """Applies the time limit (and, on PostgreSQL, a read-only transaction) to one query."""
+        if connection.dialect.name == "postgresql":
+            # Must come before any query in the transaction
+            connection.execute(text("SET TRANSACTION READ ONLY"))
+            connection.execute(text(f"SET LOCAL statement_timeout = {int(timeout_ms)}"))
+            yield
+        elif connection.dialect.name == "sqlite":
+            raw = connection.connection.dbapi_connection
+            deadline = time.monotonic() + timeout_ms / 1000
+            # A non-zero return from the handler interrupts the running query
+            raw.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+            try:
+                yield
+            finally:
+                raw.set_progress_handler(None, 0)
+        else:
+            yield
+
+    @staticmethod
+    def _is_timeout(error: Exception) -> bool:
+        original = getattr(error, "orig", None)
+        # 57014 = PostgreSQL query_canceled; "interrupted" = SQLite progress handler
+        return getattr(original, "pgcode", None) == "57014" or str(original) == "interrupted"
 
     def _recommend_visualization(self, columns: List[str], rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         """

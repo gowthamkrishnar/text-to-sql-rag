@@ -220,6 +220,7 @@ export default function Dashboard() {
                     columns={currentQueryResponse.execution.columns}
                     rows={currentQueryResponse.execution.rows}
                     rowCount={currentQueryResponse.execution.row_count}
+                    truncated={currentQueryResponse.execution.truncated}
                     executionTimeMs={currentQueryResponse.execution.execution_time_ms}
                     onExportClick={() => setIsExportOpen(true)}
                   />

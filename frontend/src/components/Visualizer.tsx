@@ -20,6 +20,8 @@ interface VisualizerProps {
 }
 
 const COLORS = ['#d97757', '#52a373', '#4f80e1', '#a066d9', '#e5a83b', '#38bdf8', '#f472b6'];
+const MAX_CHART_POINTS = 50;
+const MAX_PIE_SLICES = 12;
 
 export default function Visualizer({ columns, rows, visualizationConfig }: VisualizerProps) {
   const [chartType, setChartType] = useState<'bar' | 'line' | 'pie' | 'area'>(
@@ -44,9 +46,13 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
     );
   }
 
+  // Charts become unreadable with many points (pie labels spill over the page), so plot only the first few
+  const maxPoints = chartType === 'pie' ? MAX_PIE_SLICES : MAX_CHART_POINTS;
+  const chartRows = rows.slice(0, maxPoints);
+
   return (
     <div className="w-full claude-card p-5 shadow-xl flex flex-col h-full">
-      
+
       {/* Header with chart tabs */}
       <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#2b2b27]">
         <div className="flex items-center space-x-2">
@@ -98,11 +104,17 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
         </div>
       </div>
 
+      {rows.length > maxPoints && (
+        <p className="mb-3 text-xs text-[#a1a19a]">
+          Chart shows the first {maxPoints} of {rows.length} rows. The table has all of them.
+        </p>
+      )}
+
       {/* Chart Canvas */}
       <div className="w-full h-80 min-h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
           {chartType === 'bar' ? (
-            <BarChart data={rows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
+            <BarChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#282824" opacity={0.6} />
               <XAxis dataKey={xAxisKey} stroke="#a1a19a" fontSize={11} />
               <YAxis stroke="#a1a19a" fontSize={11} />
@@ -115,7 +127,7 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
               ))}
             </BarChart>
           ) : chartType === 'line' ? (
-            <LineChart data={rows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
+            <LineChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#282824" opacity={0.6} />
               <XAxis dataKey={xAxisKey} stroke="#a1a19a" fontSize={11} />
               <YAxis stroke="#a1a19a" fontSize={11} />
@@ -128,7 +140,7 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
               ))}
             </LineChart>
           ) : chartType === 'area' ? (
-            <AreaChart data={rows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
+            <AreaChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#282824" opacity={0.6} />
               <XAxis dataKey={xAxisKey} stroke="#a1a19a" fontSize={11} />
               <YAxis stroke="#a1a19a" fontSize={11} />
@@ -154,7 +166,7 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
               />
               <Legend wrapperStyle={{ fontSize: '12px', color: '#a1a19a' }} />
               <Pie
-                data={rows}
+                data={chartRows}
                 dataKey={yAxisKeys[0]}
                 nameKey={xAxisKey}
                 cx="50%"
@@ -162,7 +174,7 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
                 outerRadius={95}
                 label
               >
-                {rows.map((_, index) => (
+                {chartRows.map((_, index) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>

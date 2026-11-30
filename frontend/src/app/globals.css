@@ -17,6 +17,10 @@
     --accent-terracotta-border: rgba(217, 119, 87, 0.3);
   }
 
+  html {
+    color-scheme: dark;
+  }
+
   body {
     background-color: var(--bg-page);
     color: var(--text-primary);
@@ -31,12 +35,21 @@
   background-color: #1c1c1a;
   border: 1px solid #2b2b27;
   border-radius: 0.875rem;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
+/* Only clickable cards lift on hover; content cards stay still */
 .claude-card:hover {
-  background-color: #242421;
   border-color: #3d3d37;
+}
+
+.claude-card-interactive {
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease;
+}
+
+.claude-card-interactive:hover {
+  background-color: #242421;
   transform: translateY(-2px);
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
 }
@@ -54,7 +67,7 @@
   background-color: #d97757;
   color: #ffffff;
   font-weight: 500;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-terracotta:hover {
@@ -131,3 +144,63 @@
   background: #3d3d37;
 }
 
+
+/* Keyboard focus: visible ring on every interactive element (mouse clicks do not show it) */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #d97757;
+  outline-offset: 2px;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+/* Native selects in Windows dark mode */
+select {
+  background-color: #141413;
+  color: #f3f3ee;
+}
+
+/* Numbers line up in tables and metric tiles */
+table,
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  background: #d97757;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

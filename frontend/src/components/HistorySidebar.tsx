@@ -41,7 +41,7 @@ export default function HistorySidebar({ onSelectQuery, currentPrompt }: History
 
       <div className="space-y-2 overflow-y-auto max-h-[550px] pr-1">
         {loading ? (
-          <div className="py-8 text-center text-[#686861] text-xs">Loading history log...</div>
+          <div className="py-8 text-center text-[#686861] text-xs">Loading history log…</div>
         ) : history.length === 0 ? (
           <div className="py-8 text-center text-[#686861] text-xs">No previous queries logged.</div>
         ) : (
@@ -56,7 +56,7 @@ export default function HistorySidebar({ onSelectQuery, currentPrompt }: History
                   isBlocked
                     ? 'bg-[#191111] hover:bg-[#201414] border border-rose-950 hover:border-rose-800'
                     : 'bg-[#111110] hover:bg-[#242421] border border-[#282824] hover:border-[#d97757]/40'
-                } cursor-pointer transition-all group`}
+                } cursor-pointer transition-colors group`}
               >
                 <div className="flex items-start justify-between">
                   <p className={`text-xs font-medium ${

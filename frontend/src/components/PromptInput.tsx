@@ -50,7 +50,7 @@ export default function PromptInput({ onSubmit, isLoading, useRag = true, onTogg
                 onClick={() => onToggleRag(!useRag)}
                 disabled={isLoading}
                 title="Retrieval-Augmented Generation: add similar solved questions (and, for large databases, only relevant tables) to the prompt"
-                className={`flex items-center space-x-1.5 text-[11px] px-2.5 py-1 rounded-full font-mono font-medium border transition-all ${
+                className={`flex items-center space-x-1.5 text-[11px] px-2.5 py-1 rounded-full font-mono font-medium border transition-colors ${
                   useRag ? 'badge-terracotta' : 'bg-[#242421] text-[#686861] border-[#33332f] hover:text-[#a1a19a]'
                 }`}
               >
@@ -72,19 +72,22 @@ export default function PromptInput({ onSubmit, isLoading, useRag = true, onTogg
             type="text"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe what data you want to query in plain English..."
+            name="question"
+            aria-label="Question in plain English"
+            autoComplete="off"
+            placeholder="Describe what data you want to query in plain English…"
             disabled={isLoading}
-            className="w-full pl-12 pr-36 py-3.5 bg-[#111110] border border-[#282824] rounded-xl text-[#f3f3ee] placeholder-[#686861] focus:outline-none focus:border-[#d97757] transition-all text-sm font-sans"
+            className="w-full pl-12 pr-36 py-3.5 bg-[#111110] border border-[#282824] rounded-xl text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 transition-colors text-sm font-sans"
           />
           <button
             type="submit"
             disabled={!prompt.trim() || isLoading}
-            className="absolute right-2 px-4 py-2 bg-[#d97757] hover:bg-[#e28363] disabled:opacity-50 text-white rounded-lg font-medium text-xs sm:text-sm flex items-center space-x-2 transition-all shadow-sm"
+            className="absolute right-2 px-4 py-2 bg-[#d97757] hover:bg-[#e28363] disabled:opacity-50 text-white rounded-lg font-medium text-xs sm:text-sm flex items-center space-x-2 transition-colors shadow-sm"
           >
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-white" />
-                <span>Running...</span>
+                <span>Running…</span>
               </>
             ) : (
               <>
@@ -107,7 +110,7 @@ export default function PromptInput({ onSubmit, isLoading, useRag = true, onTogg
             key={idx}
             onClick={() => handleChipClick(sample)}
             disabled={isLoading}
-            className="text-xs px-3 py-1 rounded-full bg-[#242421] hover:bg-[#2e2e2a] text-[#a1a19a] hover:text-[#f3f3ee] border border-[#33332f] hover:border-[#d97757]/40 transition-all font-medium"
+            className="text-xs px-3 py-1 rounded-full bg-[#242421] hover:bg-[#2e2e2a] text-[#a1a19a] hover:text-[#f3f3ee] border border-[#33332f] hover:border-[#d97757]/40 transition-colors font-medium"
           >
             {sample}
           </button>

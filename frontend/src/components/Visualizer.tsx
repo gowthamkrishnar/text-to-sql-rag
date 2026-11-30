@@ -64,7 +64,9 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
         <div className="flex items-center space-x-1 bg-[#111110] p-1 rounded-lg border border-[#282824]">
           <button
             onClick={() => setChartType('bar')}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-all ${
+            aria-label="Bar chart"
+            aria-pressed={chartType === 'bar'}
+            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
               chartType === 'bar' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
             }`}
           >
@@ -74,7 +76,9 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
 
           <button
             onClick={() => setChartType('line')}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-all ${
+            aria-label="Line chart"
+            aria-pressed={chartType === 'line'}
+            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
               chartType === 'line' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
             }`}
           >
@@ -84,7 +88,9 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
 
           <button
             onClick={() => setChartType('pie')}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-all ${
+            aria-label="Pie chart"
+            aria-pressed={chartType === 'pie'}
+            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
               chartType === 'pie' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
             }`}
           >
@@ -94,7 +100,9 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
 
           <button
             onClick={() => setChartType('area')}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-all ${
+            aria-label="Area chart"
+            aria-pressed={chartType === 'area'}
+            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
               chartType === 'area' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
             }`}
           >

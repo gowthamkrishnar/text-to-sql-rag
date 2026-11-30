@@ -136,7 +136,7 @@ def inspect_db_schema() -> dict:
         inspector = inspect(engine)
         schema_info = {}
         # Exclude the internal history table from schema exposed to LLM
-        excluded = {"query_history"}
+        excluded = {"query_history", "query_feedback"}
         tables = [t for t in inspector.get_table_names() if t not in excluded]
 
         for table in tables:

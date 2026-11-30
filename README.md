@@ -1,5 +1,7 @@
 # Text-to-SQL with Retrieval-Augmented Schema Grounding
 
+[![CI](https://github.com/gowthamkrishnar2026-spec/text-to-sql-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/gowthamkrishnar2026-spec/text-to-sql-rag/actions/workflows/ci.yml)
+
 Ask a question in plain English, get a validated, read-only SQL query, run it on PostgreSQL and see the
 result as a table and chart. A RAG layer (Gemini embeddings + ChromaDB) sends the model only the tables and
 example queries that matter for the question instead of the whole schema.
@@ -70,6 +72,16 @@ Every query that passes the validator runs with these limits:
   `SELECT` and cannot read the query history. A new database creates the role automatically. For an existing one, run
   `bash scripts/create_reader_role.sh` once.
 
+## Self-correction, confidence and feedback
+
+* **Self-correction:** if the generated SQL fails in the database (wrong column, type mismatch), the error goes back
+  to the model once and the corrected query is run. The dashboard marks it "Auto-fixed" and can show the first query
+  and its error. A query blocked by the validator is never retried. Switch off with `SQL_REPAIR_ENABLED=false`, or
+  per request with `"sql_repair": false`.
+* **Confidence badge:** High, Medium or Low, from the best table and example retrieval scores and whether a repair
+  was needed. Low adds "Please check this SQL".
+* **Feedback:** thumbs up/down under each answer, stored in the `query_feedback` table (`POST /api/feedback`).
+
 ## Local development (without Docker)
 
 Needs Python 3.11+, Node 20+ and a running PostgreSQL (for example `docker compose up postgres`).
@@ -93,11 +105,12 @@ If PostgreSQL is not reachable, the backend falls back to a local SQLite copy so
 
 ```bash
 cd backend
-PYTHONPATH=. python -m pytest -q        # 62 tests: SQL validator, query limits, RAG, schema hints, evaluation metrics
+PYTHONPATH=. python -m pytest -q        # 82 tests: SQL validator, query limits, self-correction, confidence, RAG, evaluation metrics
 cd ../frontend && npm run lint && npm run build
 ```
 
-The tests need no API key and no network.
+The tests need no API key and no network. GitHub Actions runs them and the frontend build on every push
+(`.github/workflows/ci.yml`).
 
 ## Evaluation
 
@@ -106,6 +119,7 @@ All scripts read `GEMINI_API_KEY` from `.env` and write JSON into `backend/bench
 ```bash
 cd backend
 PYTHONPATH=. python benchmarks/rag_ablation.py --configs B,C,D     # 30-question suite (backend must be running)
+PYTHONPATH=. python benchmarks/rag_ablation.py --configs E --repair  # same, with SQL self-correction on
 PYTHONPATH=. python benchmarks/rag_spider_eval.py --limit 40        # Spider dev subset (see datasets/README.md)
 PYTHONPATH=. python benchmarks/run_benchmark.py                     # project accuracy benchmark
 ```
@@ -128,7 +142,8 @@ corp_departments are near-duplicates), and the paper discusses this openly.
 
 | Endpoint | Description |
 |---|---|
-| `POST /api/query` | Question → SQL → validation → execution → chart hints (optional `use_schema_rag` and `use_example_rag` switches) |
+| `POST /api/query` | Question → SQL → validation → execution (one repair retry on a database error) → chart hints, confidence (optional `use_schema_rag`, `use_example_rag` and `sql_repair` switches) |
+| `POST /api/feedback` | Thumbs up (1) or down (-1) for a generated query |
 | `POST /api/generate-sql` | Question → SQL only |
 | `POST /api/execute-query` | Validate and run a SQL string |
 | `GET /api/schema` | Live schema (tables, columns, keys) |

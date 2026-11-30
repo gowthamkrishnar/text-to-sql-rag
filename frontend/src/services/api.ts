@@ -41,6 +41,21 @@ export interface RagMeta {
   error?: string;
 }
 
+export interface SqlRepairInfo {
+  attempted: boolean;
+  repaired: boolean;
+  attempts: number;
+  original_sql?: string | null;
+  original_error?: string | null;
+}
+
+export interface QueryConfidence {
+  level: 'high' | 'medium' | 'low';
+  reasons: string[];
+  table_score?: number | null;
+  example_score?: number | null;
+}
+
 export interface QueryResponse {
   prompt: string;
   is_safe?: boolean;
@@ -53,6 +68,9 @@ export interface QueryResponse {
   explanation: string;
   security_message?: string;
   rag?: RagMeta | null;
+  repair?: SqlRepairInfo;
+  confidence?: QueryConfidence | null;
+  history_id?: number | null;
   execution: {
     success: boolean;
     blocked?: boolean;
@@ -92,6 +110,17 @@ export const processTextToSqlQuery = async (
     ? { use_example_rag: false, use_schema_rag: false, static_examples: true }
     : {};
   const response = await apiClient.post<QueryResponse>('/query', { prompt, ...rag });
+  return response.data;
+};
+
+export const sendQueryFeedback = async (feedback: {
+  history_id?: number | null;
+  prompt: string;
+  sql_query: string;
+  rating: 1 | -1;
+  comment?: string;
+}) => {
+  const response = await apiClient.post('/feedback', feedback);
   return response.data;
 };
 

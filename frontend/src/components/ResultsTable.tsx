@@ -71,8 +71,11 @@ export default function ResultsTable({
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Filter output..."
-              className="pl-8 pr-3 py-1.5 bg-[#111110] border border-[#282824] rounded-lg text-xs text-[#f3f3ee] placeholder-[#686861] focus:outline-none focus:border-[#d97757] w-40"
+              name="result-filter"
+              aria-label="Filter result rows"
+              autoComplete="off"
+              placeholder="Filter output…"
+              className="pl-8 pr-3 py-1.5 bg-[#111110] border border-[#282824] rounded-lg text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 w-40"
             />
           </div>
 
@@ -87,7 +90,7 @@ export default function ResultsTable({
       </div>
 
       {truncated && (
-        <p className="mb-3 px-3 py-2 rounded-lg bg-amber-950/40 border border-amber-900/60 text-amber-300 text-xs">
+        <p role="status" className="mb-3 px-3 py-2 rounded-lg bg-amber-950/40 border border-amber-900/60 text-amber-300 text-xs">
           Showing only the first {rowCount} rows. The query returned more; add a filter or LIMIT to narrow it.
         </p>
       )}
@@ -139,6 +142,7 @@ export default function ResultsTable({
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
+              aria-label="Previous page"
               className="p-1 rounded bg-[#242421] disabled:opacity-40 hover:bg-[#2e2e2a]"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -146,6 +150,7 @@ export default function ResultsTable({
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
+              aria-label="Next page"
               className="p-1 rounded bg-[#242421] disabled:opacity-40 hover:bg-[#2e2e2a]"
             >
               <ChevronRight className="w-4 h-4" />

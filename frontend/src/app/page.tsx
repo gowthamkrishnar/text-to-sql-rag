@@ -11,9 +11,18 @@ import ExportModal from '@/components/ExportModal';
 import SecurityRestrictionCard from '@/components/SecurityRestrictionCard';
 import RagContextCard from '@/components/RagContextCard';
 import QueryQualityCard from '@/components/QueryQualityCard';
+import SiteFooter from '@/components/SiteFooter';
 import Link from 'next/link';
 import { processTextToSqlQuery, apiClient, QueryResponse, fetchRagStatus, RagStatus } from '@/services/api';
-import { AlertTriangle, Sparkles, Database, Terminal, Cpu, Target, Layers } from 'lucide-react';
+
+function StepHead({ title, note }: { title: string; note?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-3 min-h-7">
+      <h2 className="text-lg text-ink">{title}</h2>
+      {note && <p className="text-sm text-muted">{note}</p>}
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(false);
@@ -49,7 +58,7 @@ export default function Dashboard() {
       }
     } catch (err: any) {
       console.error('Error running text-to-sql:', err);
-      setError(err.response?.data?.detail || 'Failed to connect to AI Text-to-SQL engine.');
+      setError(err.response?.data?.detail || 'Failed to connect to AI Text-to-SQL engine. Check that the backend is running, then try again.');
     } finally {
       setLoading(false);
     }
@@ -61,7 +70,7 @@ export default function Dashboard() {
     try {
       const res = await apiClient.post('/execute-query', { sql_query: sql });
       const isBlocked = !!res.data.blocked;
-      
+
       if (currentQueryResponse) {
         setCurrentQueryResponse({
           ...currentQueryResponse,
@@ -95,203 +104,186 @@ export default function Dashboard() {
         setError(res.data.error);
       }
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Error executing SQL query.');
+      setError(err.response?.data?.detail || 'Error executing SQL query. Check the SQL, then run it again.');
     } finally {
       setLoading(false);
     }
   };
 
+  const resp = currentQueryResponse;
+  const blocked = !!resp?.blocked;
+  const succeeded = !!resp && !blocked && resp.execution.success;
+  const retrievalOn = !!ragStatus?.available && useRag && (ragStatus.examples_enabled || ragStatus.schema_enabled);
+
   return (
-    <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        
-        {/* Main Header Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2b2b27]">
-          <div>
-            <div className="flex items-center space-x-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#d97757] animate-pulse" />
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f3f3ee]">
-                Natural Language to SQL Workspace
-              </h1>
-            </div>
-            <p className="text-xs sm:text-sm text-[#a1a19a] mt-1">
-              Ask database questions in plain English. AI generates optimized PostgreSQL queries, executes live, and renders charts.
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Screen head: what this is, and the one figure that says how far to trust it */}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-6 mb-8 border-b border-rule">
+          <div className="max-w-[60ch]">
+            <h1 className="text-2xl sm:text-3xl text-ink">Natural Language to SQL Workspace</h1>
+            <p className="text-lg text-ink-2 mt-2">
+              Ask database questions in plain English. Gemini writes a read-only PostgreSQL query, the app runs it and charts the rows.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <Link
-              href="/benchmarks"
-              className="text-xs px-3 py-1.5 rounded-lg whitespace-nowrap bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono flex items-center space-x-1.5 hover:bg-emerald-500/20 transition-colors shadow-sm"
-              title="View live Spider benchmark accuracy"
-            >
-              <Target className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{liveEa ? `${(liveEa.ea * 100).toFixed(1)}% EA • ${liveEa.total} tests` : 'Benchmarks'}</span>
-            </Link>
+          <dl className="flex items-end gap-6">
+            <div>
+              <dt className="text-sm text-muted">Execution accuracy</dt>
+              <dd>
+                <Link href="/benchmarks" className="reading text-3xl text-cool hover:text-accent transition-colors duration-[var(--dur-short)]" title="View live Spider benchmark accuracy">
+                  {liveEa ? `${(liveEa.ea * 100).toFixed(1)}%` : '—'}
+                </Link>
+                {liveEa && <span className="block text-sm text-muted mt-1">on <span className="measured">{liveEa.total}</span> tests</span>}
+              </dd>
+            </div>
             {ragStatus?.available && (
-              <span
-                className={`text-xs px-3 py-1.5 rounded-lg whitespace-nowrap border font-mono flex items-center space-x-1.5 ${
-                  useRag && (ragStatus.examples_enabled || ragStatus.schema_enabled)
-                    ? 'bg-[#d97757]/10 border-[#d97757]/30 text-[#f4a284]'
-                    : 'bg-[#1c1c1a] border-[#2b2b27] text-[#686861]'
-                }`}
-                title={`Retrieval index: ${ragStatus.index_total ?? 0} solved questions • ${ragStatus.embedding_model || ''}`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>
-                  {useRag && (ragStatus.examples_enabled || ragStatus.schema_enabled)
-                    ? `RAG • ${[ragStatus.schema_enabled ? 'tables' : '', ragStatus.examples_enabled ? `${ragStatus.index_project ?? ragStatus.index_total ?? 0} examples` : ''].filter(Boolean).join(' + ')}`
-                    : 'RAG off'}
-                </span>
-              </span>
-            )}
-            <span className="text-xs px-3 py-1.5 rounded-lg whitespace-nowrap bg-[#1c1c1a] border border-[#2b2b27] text-[#a1a19a] font-mono flex items-center space-x-1.5">
-              <Cpu className="w-3.5 h-3.5 text-[#d97757]" />
-              <span>Google Gemini AI</span>
-            </span>
-            <span className="text-xs px-3 py-1.5 rounded-lg whitespace-nowrap bg-[#1c1c1a] border border-[#2b2b27] text-emerald-400 font-mono flex items-center space-x-1.5">
-              <Database className="w-3.5 h-3.5 text-emerald-400" />
-              <span>PostgreSQL Active</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Prompt Input Box */}
-        <PromptInput onSubmit={handleQuerySubmit} isLoading={loading} useRag={useRag} onToggleRag={setUseRag} />
-
-        {/* Error Alert Banner (Only for network/runtime errors, not security blocks) */}
-        {error && (
-          <div role="alert" className="p-4 rounded-xl bg-rose-950/40 border border-rose-900/60 text-rose-300 text-xs flex items-center space-x-3">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Content Layout Grid (Main Workspace 3 cols + History Sidebar 1 col) */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          
-          {/* Main Dashboard Column (3 cols) */}
-          <div className="lg:col-span-3 space-y-6">
-            
-            {!currentQueryResponse && !loading && (
-              <div className="claude-card p-12 text-center text-[#a1a19a] space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-[#242421] border border-[#33332f] flex items-center justify-center mx-auto text-[#d97757]">
-                  <Sparkles className="w-6 h-6" />
-                </div>
-                <h3 className="font-semibold text-[#f3f3ee] text-base">Ready to Query Database</h3>
-                <p className="text-xs text-[#a1a19a] max-w-md mx-auto leading-relaxed">
-                  Enter a question in plain English in the search bar above or click one of the popular prompt pills to generate and execute SQL.
-                </p>
+              <div title={`Retrieval index: ${ragStatus.index_total ?? 0} solved questions, ${ragStatus.embedding_model || ''}`}>
+                <dt className="text-sm text-muted">Retrieval</dt>
+                <dd className={`text-base ${retrievalOn ? 'text-cool' : 'text-muted'}`}>
+                  {retrievalOn
+                    ? [ragStatus.schema_enabled ? 'tables' : '', ragStatus.examples_enabled ? `${ragStatus.index_project ?? ragStatus.index_total ?? 0} examples` : '']
+                        .filter(Boolean)
+                        .join(' and ')
+                    : 'off'}
+                </dd>
               </div>
             )}
-
-            {/* SECURITY RESTRICTION CARD: Rendered when a query is blocked/destructive */}
-            {currentQueryResponse?.blocked && (
-              <SecurityRestrictionCard
-                blockedOperation={currentQueryResponse.blocked_operation || 'DESTRUCTIVE_OPERATION'}
-                blockedSql={currentQueryResponse.blocked_sql}
-                suggestedSafeSql={currentQueryResponse.suggested_safe_sql}
-                explanation={currentQueryResponse.explanation}
-                securityMessage={currentQueryResponse.security_message}
-                onExecuteSafeAlternative={(safeSql) => handleExecuteCustomSql(safeSql)}
-                onDismiss={() => setCurrentQueryResponse(null)}
-              />
-            )}
-
-            {/* SQL Editor (Rendered when response exists and is not blocked, or as fallback) */}
-            {currentQueryResponse && !currentQueryResponse.blocked && (
-              <SqlEditor
-                initialSql={currentQueryResponse.generated_sql}
-                explanation={currentQueryResponse.explanation}
-                onExecute={handleExecuteCustomSql}
-                isLoading={loading}
-                isBlocked={currentQueryResponse.blocked}
-              />
-            )}
-
-            {/* Confidence, auto-fix note and thumbs up/down for the generated query */}
-            {currentQueryResponse?.confidence && !currentQueryResponse.blocked && (
-              <QueryQualityCard
-                key={`${currentQueryResponse.history_id ?? ''}-${currentQueryResponse.generated_sql}`}
-                prompt={currentQueryResponse.prompt}
-                sql={currentQueryResponse.generated_sql}
-                historyId={currentQueryResponse.history_id}
-                confidence={currentQueryResponse.confidence}
-                repair={currentQueryResponse.repair}
-              />
-            )}
-
-            {/* Retrieval Context: what the RAG step added to the prompt for this question */}
-            {currentQueryResponse?.rag && !currentQueryResponse.blocked && <RagContextCard rag={currentQueryResponse.rag} />}
-
-            {/* Results Section: Only rendered when safe and successful */}
-            {currentQueryResponse && !currentQueryResponse.blocked && currentQueryResponse.execution.success && (
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                
-                {/* Table View */}
-                <div className="h-full">
-                  <ResultsTable
-                    columns={currentQueryResponse.execution.columns}
-                    rows={currentQueryResponse.execution.rows}
-                    rowCount={currentQueryResponse.execution.row_count}
-                    truncated={currentQueryResponse.execution.truncated}
-                    executionTimeMs={currentQueryResponse.execution.execution_time_ms}
-                    onExportClick={() => setIsExportOpen(true)}
-                  />
-                </div>
-
-                {/* Visualizer View */}
-                <div className="h-full">
-                  <Visualizer
-                    columns={currentQueryResponse.execution.columns}
-                    rows={currentQueryResponse.execution.rows}
-                    visualizationConfig={currentQueryResponse.execution.visualization}
-                  />
-                </div>
-
-              </div>
-            )}
-
-          </div>
-
-
-          {/* Sidebar Column (1 col) */}
-          <div className="lg:col-span-1">
-            <HistorySidebar
-              onSelectQuery={handleQuerySubmit}
-              currentPrompt={currentQueryResponse?.prompt}
-            />
-          </div>
-
+          </dl>
         </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8">
+          {/* The run record: question -> SQL -> result */}
+          <ol className="trail" aria-label="Query run">
+            <li className="trail-step">
+              <span className="trail-mark trail-mark--person" aria-hidden="true">1</span>
+              <div className="min-w-0">
+                <StepHead title="Question" note="Your words; the model writes the SQL" />
+                <PromptInput onSubmit={handleQuerySubmit} isLoading={loading} useRag={useRag} onToggleRag={setUseRag} />
+              </div>
+            </li>
+
+            <li className="trail-step">
+              <span className={`trail-mark ${blocked ? 'trail-mark--bad' : resp ? 'trail-mark--instrument' : ''}`} aria-hidden="true">2</span>
+              <div className="min-w-0 space-y-3">
+                <StepHead title="SQL" note={resp && !blocked ? 'Written by Gemini, checked by the validator' : undefined} />
+
+                {loading && (
+                  <div className="panel px-4 py-4 space-y-3" aria-label="Generating SQL…">
+                    <div className="skeleton h-4 w-3/4" />
+                    <div className="skeleton h-4 w-1/2" />
+                    <div className="skeleton h-4 w-2/3" />
+                  </div>
+                )}
+
+                {!loading && !resp && (
+                  <p className="panel px-4 py-5 text-sm text-muted">
+                    The generated SQL appears here. Ask a question above, or pick one of the examples.
+                  </p>
+                )}
+
+                {!loading && blocked && resp && (
+                  <SecurityRestrictionCard
+                    blockedOperation={resp.blocked_operation || 'DESTRUCTIVE_OPERATION'}
+                    blockedSql={resp.blocked_sql}
+                    suggestedSafeSql={resp.suggested_safe_sql}
+                    explanation={resp.explanation}
+                    securityMessage={resp.security_message}
+                    onExecuteSafeAlternative={(safeSql) => handleExecuteCustomSql(safeSql)}
+                    onDismiss={() => setCurrentQueryResponse(null)}
+                  />
+                )}
+
+                {!loading && resp && !blocked && (
+                  <>
+                    <SqlEditor
+                      initialSql={resp.generated_sql}
+                      explanation={resp.explanation}
+                      onExecute={handleExecuteCustomSql}
+                      isLoading={loading}
+                      isBlocked={resp.blocked}
+                    />
+                    {resp.confidence && (
+                      <QueryQualityCard
+                        key={`${resp.history_id ?? ''}-${resp.generated_sql}`}
+                        prompt={resp.prompt}
+                        sql={resp.generated_sql}
+                        historyId={resp.history_id}
+                        confidence={resp.confidence}
+                        repair={resp.repair}
+                      />
+                    )}
+                    {resp.rag && <RagContextCard rag={resp.rag} />}
+                  </>
+                )}
+              </div>
+            </li>
+
+            <li className="trail-step">
+              <span className={`trail-mark ${error ? 'trail-mark--bad' : succeeded ? 'trail-mark--instrument' : ''}`} aria-hidden="true">3</span>
+              <div className="min-w-0 space-y-3">
+                <StepHead title="Result" note={succeeded ? 'Read straight from PostgreSQL' : undefined} />
+
+                {error && (
+                  <div role="alert" className="panel border-bad/50 px-4 py-3 bg-bad-soft">
+                    <p className="text-sm text-bad mb-1">The query did not run</p>
+                    <p className="measured text-sm text-ink-2 break-words">{error}</p>
+                  </div>
+                )}
+
+                {loading && (
+                  <div className="panel px-4 py-4 space-y-3" aria-label="Running the query…">
+                    <div className="skeleton h-10 w-28" />
+                    <div className="skeleton h-3.5 w-full" />
+                    <div className="skeleton h-3.5 w-full" />
+                    <div className="skeleton h-3.5 w-5/6" />
+                  </div>
+                )}
+
+                {!loading && !resp && !error && (
+                  <p className="panel px-4 py-5 text-sm text-muted">Rows, timing and a chart appear here once the query runs.</p>
+                )}
+
+                {!loading && succeeded && resp && (
+                  <>
+                    <ResultsTable
+                      columns={resp.execution.columns}
+                      rows={resp.execution.rows}
+                      rowCount={resp.execution.row_count}
+                      truncated={resp.execution.truncated}
+                      executionTimeMs={resp.execution.execution_time_ms}
+                      onExportClick={() => setIsExportOpen(true)}
+                    />
+                    <Visualizer
+                      columns={resp.execution.columns}
+                      rows={resp.execution.rows}
+                      visualizationConfig={resp.execution.visualization}
+                    />
+                  </>
+                )}
+              </div>
+            </li>
+          </ol>
+
+          <aside className="lg:pt-9">
+            <HistorySidebar onSelectQuery={handleQuerySubmit} currentPrompt={resp?.prompt} />
+          </aside>
+        </div>
       </main>
 
-      {/* Export Modal */}
-      {currentQueryResponse && !currentQueryResponse.blocked && currentQueryResponse.execution.success && (
+      {succeeded && resp && (
         <ExportModal
           isOpen={isExportOpen}
           onClose={() => setIsExportOpen(false)}
-          columns={currentQueryResponse.execution.columns}
-          rows={currentQueryResponse.execution.rows}
-          sqlQuery={currentQueryResponse.generated_sql}
+          columns={resp.execution.columns}
+          rows={resp.execution.rows}
+          sqlQuery={resp.generated_sql}
         />
       )}
 
-      {/* Footer */}
-      <footer className="border-t border-[#2b2b27] py-5 text-center text-xs text-[#686861] mt-12 bg-[#141413]">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span className="flex items-center space-x-2">
-            <span className="w-2 h-2 rounded-full bg-[#d97757]" />
-            <span>AI Text-to-SQL System • Executive AI Dashboard</span>
-          </span>
-          <span className="text-[#a1a19a] font-mono text-[11px]">
-            Google Gemini AI Engine • PostgreSQL 16 • Next.js 16
-          </span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

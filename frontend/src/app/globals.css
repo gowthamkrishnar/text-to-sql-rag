@@ -1,153 +1,422 @@
+/* Hallmark · v2.0.0 · redesign: full · scope: app · shape: app screen · theme: console (graphite), dealt by hand from console / cobalt / blueprint · genre: modern-minimal · tone: technical · signature: the question -> SQL -> result trail · deal: manual · sloplint: not run (third-party scripts not executed; checked with tsc, next build and a browser pass) */
+/* Critique: the old screen was warm chrome with tracked-capital labels, dot-joined meta, pulsing dots and cards inside cards; Console keeps the dark ground but gives colour a meaning: amber is what the person did, cool blue is what the machine wrote. */
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --bg-page: #141413;
-    --bg-surface: #1c1c1a;
-    --bg-surface-hover: #262624;
-    --bg-surface-active: #2e2e2a;
-    --border-subtle: #2b2b27;
-    --border-strong: #3d3d37;
-    --text-primary: #f3f3ee;
-    --text-secondary: #a1a19a;
-    --text-muted: #686861;
-    --accent-terracotta: #d97757;
-    --accent-terracotta-hover: #e28363;
-    --accent-terracotta-bg: rgba(217, 119, 87, 0.12);
-    --accent-terracotta-border: rgba(217, 119, 87, 0.3);
-  }
+/* ---------------------------------------------------------------------------
+   Tokens. Every colour and font in the app goes through these.
+   Tailwind v4 turns each --color-* into utilities: bg-paper-2, text-muted, border-rule, ...
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-paper: oklch(17% 0.008 250);
+  --color-paper-2: oklch(21% 0.009 250);
+  --color-paper-3: oklch(13.5% 0.007 250);
+  --color-ink: oklch(95% 0.005 250);
+  --color-ink-2: oklch(83% 0.008 250);
+  --color-muted: oklch(71% 0.01 250);
+  --color-rule: oklch(31% 0.01 250);
+  --color-rule-2: oklch(42% 0.012 250);
 
+  /* amber: a person (the question, the current step, the one primary control) */
+  --color-accent: oklch(82% 0.15 80);
+  --color-accent-hover: oklch(86% 0.13 82);
+  --color-accent-ink: oklch(18% 0.04 75);
+  --color-accent-soft: oklch(29% 0.05 80);
+  /* cool: an instrument (generated SQL, a reading, a retrieval score, a version) */
+  --color-cool: oklch(77% 0.12 245);
+  --color-cool-soft: oklch(29% 0.05 245);
+  /* status only */
+  --color-ok: oklch(76% 0.15 150);
+  --color-ok-soft: oklch(24.5% 0.03 150);
+  --color-bad: oklch(70% 0.17 25);
+  --color-bad-soft: oklch(24.5% 0.035 25);
+
+  --font-sans: var(--font-host-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  --radius-card: 10px;
+  --radius-control: 6px;
+  --radius-chip: 4px;
+  --dur-micro: 90ms;
+  --dur-short: 160ms;
+  /* chart colours (Recharts takes values, not classes): cool first, it is a reading */
+  --chart-1: oklch(77% 0.12 245);
+  --chart-2: oklch(76% 0.15 150);
+  --chart-3: oklch(82% 0.15 80);
+  --chart-4: oklch(70% 0.17 25);
+  --chart-5: oklch(72% 0.08 290);
+  --chart-6: oklch(83% 0.008 250);
+}
+
+@layer base {
   html {
     color-scheme: dark;
+    overflow-x: clip;
   }
 
   body {
-    background-color: var(--bg-page);
-    color: var(--text-primary);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 25%, transparent);
   }
 }
 
-/* Claude Workspace Glass & Card Surfaces */
-.claude-card {
-  background-color: #1c1c1a;
-  border: 1px solid #2b2b27;
-  border-radius: 0.875rem;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+/* Component classes live in the components layer so Tailwind utilities (pl-8, min-h-11, ...) can still adjust them */
+@layer components {
+
+/* ---------------------------------------------------------------------------
+   Surfaces: hairline panels cut from one surface, no shadow, no lift.
+   --------------------------------------------------------------------------- */
+.panel {
+  background-color: var(--color-paper-2);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
 }
 
-/* Only clickable cards lift on hover; content cards stay still */
-.claude-card:hover {
-  border-color: #3d3d37;
+/* Panels that sit together: one surface divided by 1px seams */
+.panels {
+  display: grid;
+  gap: 1px;
+  background-color: var(--color-rule);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
 
-.claude-card-interactive {
-  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s ease;
+.panels > * {
+  background-color: var(--color-paper-2);
+  min-width: 0;
 }
 
-.claude-card-interactive:hover {
-  background-color: #242421;
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
+/* Deepest step: code, logs, inputs */
+.well {
+  background-color: var(--color-paper-3);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-control);
 }
 
-.claude-card-interactive {
-  cursor: pointer;
+/* What an instrument wrote: SQL, ids, timings, figures */
+.measured {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 
-.claude-card-interactive:active {
-  transform: translateY(0) scale(0.99);
+.reading {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--color-ink);
 }
 
-/* Claude Accent Terracotta Button */
-.btn-terracotta {
-  background-color: #d97757;
-  color: #ffffff;
+/* ---------------------------------------------------------------------------
+   Controls: the pair (amber fill beside a hairline outline), chips for state only.
+   --------------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-control);
+  background-color: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: 0.875rem;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
 }
 
-.btn-terracotta:hover {
-  background-color: #e28363;
-  box-shadow: 0 4px 16px rgba(217, 119, 87, 0.35);
+.btn:hover {
+  background-color: var(--color-rule);
 }
 
-.btn-terracotta:disabled {
+.btn:active {
+  background-color: var(--color-paper-3);
+}
+
+.btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
-/* Badge Tints (Claude Workspace Chips) */
-.badge-terracotta {
-  background-color: rgba(217, 119, 87, 0.14);
-  color: #f4a284;
-  border: 1px solid rgba(217, 119, 87, 0.3);
+.btn--primary {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
-.badge-blue {
-  background-color: rgba(79, 128, 225, 0.14);
-  color: #93c5fd;
-  border: 1px solid rgba(79, 128, 225, 0.3);
+.btn--primary:hover {
+  background-color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 
-.badge-green {
-  background-color: rgba(82, 163, 115, 0.14);
-  color: #86efac;
-  border: 1px solid rgba(82, 163, 115, 0.3);
+.btn--primary:active {
+  background-color: var(--color-accent);
 }
 
-.badge-purple {
-  background-color: rgba(160, 102, 217, 0.14);
-  color: #d8b4fe;
-  border: 1px solid rgba(160, 102, 217, 0.3);
+.btn--quiet {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-muted);
 }
 
-.badge-amber {
-  background-color: rgba(229, 168, 59, 0.14);
-  color: #fde047;
-  border: 1px solid rgba(229, 168, 59, 0.3);
+.btn--quiet:hover {
+  background-color: var(--color-paper-3);
+  color: var(--color-ink);
 }
 
-.badge-neutral {
-  background-color: #242421;
-  color: #a1a19a;
-  border: 1px solid #33332f;
+.btn--sm {
+  min-height: 32px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
 }
 
-/* Code block highlight box */
-.claude-code-box {
-  background-color: #111110;
-  border: 1px solid #282824;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-chip);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
-/* Custom Scrollbar */
+.chip--person {
+  background-color: var(--color-accent-soft);
+  border-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  color: var(--color-accent);
+}
+
+.chip--instrument {
+  background-color: var(--color-cool-soft);
+  border-color: color-mix(in oklab, var(--color-cool) 35%, transparent);
+  color: var(--color-cool);
+}
+
+.chip--ok {
+  background-color: var(--color-ok-soft);
+  border-color: color-mix(in oklab, var(--color-ok) 35%, transparent);
+  color: var(--color-ok);
+}
+
+.chip--bad {
+  background-color: var(--color-bad-soft);
+  border-color: color-mix(in oklab, var(--color-bad) 35%, transparent);
+  color: var(--color-bad);
+}
+
+.field {
+  width: 100%;
+  min-height: 36px;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--color-paper-3);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+
+.field::placeholder {
+  color: var(--color-muted);
+}
+
+.field:hover {
+  border-color: var(--color-rule-2);
+}
+
+.field:disabled {
+  opacity: 0.6;
+}
+
+select.field {
+  background-color: var(--color-paper-3);
+  color: var(--color-ink);
+}
+
+/* Links: underlined in the second rule, amber on hover */
+.link {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule-2);
+  text-underline-offset: 3px;
+  transition: color var(--dur-short) var(--ease-out), text-decoration-color var(--dur-short) var(--ease-out);
+}
+
+.link:hover {
+  color: var(--color-accent);
+  text-decoration-color: var(--color-accent);
+}
+
+/* Data tables: label-face heads, hairline rows */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  background-color: var(--color-paper-2);
+  color: var(--color-muted);
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-align: left;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--color-rule);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-ink-2);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:hover td {
+  background-color: var(--color-paper-3);
+}
+
+/* The trail: question -> SQL -> result on a 1px spine */
+.trail {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.trail::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background-color: var(--color-rule-2);
+}
+
+.trail-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.trail-mark {
+  position: relative;
+  z-index: 1;
+  width: 23px;
+  height: 23px;
+  margin-top: 2px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-rule-2);
+  background-color: var(--color-paper);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--color-muted);
+}
+
+.trail-mark--person {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.trail-mark--instrument {
+  border-color: var(--color-cool);
+  color: var(--color-cool);
+}
+
+.trail-mark--bad {
+  border-color: var(--color-bad);
+  color: var(--color-bad);
+}
+
+/* Loading skeleton in the shape of what is coming */
+.skeleton {
+  background-color: var(--color-rule);
+  border-radius: var(--radius-chip);
+  animation: skeleton-fade 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-fade {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+} /* end @layer components */
+
+/* Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #141413;
+  background: var(--color-paper);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2b2b27;
+  background: var(--color-rule);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3d3d37;
+  background: var(--color-rule-2);
 }
 
-
-/* Keyboard focus: visible ring on every interactive element (mouse clicks do not show it) */
+/* Keyboard focus: amber ring, instant, on every interactive element */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #d97757;
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -159,22 +428,9 @@ textarea {
   touch-action: manipulation;
 }
 
-/* Native selects in Windows dark mode */
-select {
-  background-color: #141413;
-  color: #f3f3ee;
-}
-
-/* Numbers line up in tables and metric tiles */
 table,
-.font-mono {
+.tabular {
   font-variant-numeric: tabular-nums;
-}
-
-h1,
-h2,
-h3 {
-  text-wrap: balance;
 }
 
 .skip-link {
@@ -182,12 +438,12 @@ h3 {
   left: 1rem;
   top: -3rem;
   z-index: 100;
-  padding: 0.5rem 0.875rem;
-  border-radius: 0.5rem;
-  background: #d97757;
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 600;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .skip-link:focus {

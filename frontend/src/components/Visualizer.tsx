@@ -5,7 +5,6 @@ import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, AreaChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell
 } from 'recharts';
-import { BarChart3, LineChart as LineIcon, PieChart as PieIcon, AreaChart as AreaIcon } from 'lucide-react';
 
 interface VisualizerProps {
   columns: string[];
@@ -19,9 +18,31 @@ interface VisualizerProps {
   };
 }
 
-const COLORS = ['#d97757', '#52a373', '#4f80e1', '#a066d9', '#e5a83b', '#38bdf8', '#f472b6'];
+// Colours come from the theme tokens in globals.css (--chart-1 … --chart-6)
+const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
 const MAX_CHART_POINTS = 50;
 const MAX_PIE_SLICES = 12;
+
+const CHART_TYPES = [
+  { id: 'bar', label: 'Bar' },
+  { id: 'line', label: 'Line' },
+  { id: 'area', label: 'Area' },
+  { id: 'pie', label: 'Pie' },
+] as const;
+
+const AXIS = { stroke: 'var(--color-muted)', fontSize: 12, tickLine: false };
+const GRID = { strokeDasharray: '2 4', stroke: 'var(--color-rule)', vertical: false };
+const TOOLTIP = {
+  contentStyle: {
+    backgroundColor: 'var(--color-paper-3)',
+    border: '1px solid var(--color-rule-2)',
+    borderRadius: 'var(--radius-control)',
+    color: 'var(--color-ink)',
+    fontSize: 13,
+  },
+  cursor: { fill: 'var(--color-paper-3)' },
+};
+const LEGEND = { wrapperStyle: { fontSize: 13, color: 'var(--color-muted)', paddingTop: 8 } };
 
 export default function Visualizer({ columns, rows, visualizationConfig }: VisualizerProps) {
   const [chartType, setChartType] = useState<'bar' | 'line' | 'pie' | 'area'>(
@@ -40,122 +61,79 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
 
   if (yAxisKeys.length === 0) {
     return (
-      <div className="w-full claude-card p-6 text-center text-[#a1a19a]">
-        <p className="text-xs">No numeric column found to render visual charts.</p>
-      </div>
+      <section className="panel px-4 py-6">
+        <p className="text-sm text-muted">No numeric column in this result, so there is nothing to chart. The table above has every row.</p>
+      </section>
     );
   }
 
   // Charts become unreadable with many points (pie labels spill over the page), so plot only the first few
   const maxPoints = chartType === 'pie' ? MAX_PIE_SLICES : MAX_CHART_POINTS;
   const chartRows = rows.slice(0, maxPoints);
+  const margin = { top: 8, right: 16, left: 0, bottom: 8 };
 
   return (
-    <div className="w-full claude-card p-5 shadow-xl flex flex-col h-full">
+    <section aria-labelledby="chart-title" className="panel">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-rule">
+        <h3 id="chart-title" className="text-base text-ink">
+          Chart of <span className="measured text-cool" translate="no">{yAxisKeys.join(', ')}</span> by{' '}
+          <span className="measured text-cool" translate="no">{xAxisKey}</span>
+        </h3>
 
-      {/* Header with chart tabs */}
-      <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#2b2b27]">
-        <div className="flex items-center space-x-2">
-          <BarChart3 className="w-4 h-4 text-[#d97757]" />
-          <h3 className="font-semibold text-[#f3f3ee] text-sm">Visual Analytics</h3>
-        </div>
-
-        {/* Chart type switchers */}
-        <div className="flex items-center space-x-1 bg-[#111110] p-1 rounded-lg border border-[#282824]">
-          <button
-            onClick={() => setChartType('bar')}
-            aria-label="Bar chart"
-            aria-pressed={chartType === 'bar'}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
-              chartType === 'bar' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Bar</span>
-          </button>
-
-          <button
-            onClick={() => setChartType('line')}
-            aria-label="Line chart"
-            aria-pressed={chartType === 'line'}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
-              chartType === 'line' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
-            }`}
-          >
-            <LineIcon className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Line</span>
-          </button>
-
-          <button
-            onClick={() => setChartType('pie')}
-            aria-label="Pie chart"
-            aria-pressed={chartType === 'pie'}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
-              chartType === 'pie' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
-            }`}
-          >
-            <PieIcon className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Pie</span>
-          </button>
-
-          <button
-            onClick={() => setChartType('area')}
-            aria-label="Area chart"
-            aria-pressed={chartType === 'area'}
-            className={`p-1.5 rounded-md text-xs flex items-center space-x-1 transition-colors ${
-              chartType === 'area' ? 'bg-[#d97757] text-white font-medium shadow-sm' : 'text-[#a1a19a] hover:text-[#f3f3ee]'
-            }`}
-          >
-            <AreaIcon className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Area</span>
-          </button>
+        <div role="group" aria-label="Chart type" className="inline-flex p-0.5 rounded-[var(--radius-control)] border border-rule bg-paper-3">
+          {CHART_TYPES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setChartType(t.id)}
+              aria-label={`${t.label} chart`}
+              aria-pressed={chartType === t.id}
+              className={`min-h-8 px-3 rounded-[calc(var(--radius-control)-2px)] text-sm font-medium transition-colors duration-[var(--dur-short)] ${
+                chartType === t.id ? 'bg-paper-2 text-ink border border-rule-2' : 'text-muted hover:text-ink border border-transparent'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {rows.length > maxPoints && (
-        <p className="mb-3 text-xs text-[#a1a19a]">
-          Chart shows the first {maxPoints} of {rows.length} rows. The table has all of them.
+        <p className="px-4 pt-3 text-sm text-muted">
+          The chart shows the first <span className="measured">{maxPoints}</span> of <span className="measured">{rows.length}</span> rows. The table has all of them.
         </p>
       )}
 
-      {/* Chart Canvas */}
-      <div className="w-full h-80 min-h-[300px]">
+      <div className="w-full h-80 px-2 py-3">
         <ResponsiveContainer width="100%" height="100%">
           {chartType === 'bar' ? (
-            <BarChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#282824" opacity={0.6} />
-              <XAxis dataKey={xAxisKey} stroke="#a1a19a" fontSize={11} />
-              <YAxis stroke="#a1a19a" fontSize={11} />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#111110', borderColor: '#33332f', borderRadius: '0.5rem', color: '#f3f3ee' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px', color: '#a1a19a' }} />
+            <BarChart data={chartRows} margin={margin}>
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey={xAxisKey} {...AXIS} />
+              <YAxis {...AXIS} />
+              <Tooltip {...TOOLTIP} />
+              {yAxisKeys.length > 1 && <Legend {...LEGEND} />}
               {yAxisKeys.map((yKey, idx) => (
-                <Bar key={yKey} dataKey={yKey} fill={COLORS[idx % COLORS.length]} radius={[4, 4, 0, 0]} />
+                <Bar key={yKey} dataKey={yKey} fill={COLORS[idx % COLORS.length]} radius={[3, 3, 0, 0]} maxBarSize={48} />
               ))}
             </BarChart>
           ) : chartType === 'line' ? (
-            <LineChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#282824" opacity={0.6} />
-              <XAxis dataKey={xAxisKey} stroke="#a1a19a" fontSize={11} />
-              <YAxis stroke="#a1a19a" fontSize={11} />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#111110', borderColor: '#33332f', borderRadius: '0.5rem', color: '#f3f3ee' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px', color: '#a1a19a' }} />
+            <LineChart data={chartRows} margin={margin}>
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey={xAxisKey} {...AXIS} />
+              <YAxis {...AXIS} />
+              <Tooltip {...TOOLTIP} cursor={{ stroke: 'var(--color-rule-2)' }} />
+              {yAxisKeys.length > 1 && <Legend {...LEGEND} />}
               {yAxisKeys.map((yKey, idx) => (
-                <Line key={yKey} type="monotone" dataKey={yKey} stroke={COLORS[idx % COLORS.length]} strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line key={yKey} type="monotone" dataKey={yKey} stroke={COLORS[idx % COLORS.length]} strokeWidth={2} dot={{ r: 3 }} />
               ))}
             </LineChart>
           ) : chartType === 'area' ? (
-            <AreaChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#282824" opacity={0.6} />
-              <XAxis dataKey={xAxisKey} stroke="#a1a19a" fontSize={11} />
-              <YAxis stroke="#a1a19a" fontSize={11} />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#111110', borderColor: '#33332f', borderRadius: '0.5rem', color: '#f3f3ee' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontSize: '12px', color: '#a1a19a' }} />
+            <AreaChart data={chartRows} margin={margin}>
+              <CartesianGrid {...GRID} />
+              <XAxis dataKey={xAxisKey} {...AXIS} />
+              <YAxis {...AXIS} />
+              <Tooltip {...TOOLTIP} cursor={{ stroke: 'var(--color-rule-2)' }} />
+              {yAxisKeys.length > 1 && <Legend {...LEGEND} />}
               {yAxisKeys.map((yKey, idx) => (
                 <Area
                   key={yKey}
@@ -163,16 +141,14 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
                   dataKey={yKey}
                   stroke={COLORS[idx % COLORS.length]}
                   fill={COLORS[idx % COLORS.length]}
-                  fillOpacity={0.25}
+                  fillOpacity={0.18}
                 />
               ))}
             </AreaChart>
           ) : (
             <PieChart>
-              <Tooltip
-                contentStyle={{ backgroundColor: '#111110', borderColor: '#33332f', borderRadius: '0.5rem', color: '#f3f3ee' }}
-              />
-              <Legend wrapperStyle={{ fontSize: '12px', color: '#a1a19a' }} />
+              <Tooltip {...TOOLTIP} />
+              <Legend {...LEGEND} />
               <Pie
                 data={chartRows}
                 dataKey={yAxisKeys[0]}
@@ -180,6 +156,7 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
                 cx="50%"
                 cy="50%"
                 outerRadius={95}
+                stroke="var(--color-paper-2)"
                 label
               >
                 {chartRows.map((_, index) => (
@@ -190,7 +167,6 @@ export default function Visualizer({ columns, rows, visualizationConfig }: Visua
           )}
         </ResponsiveContainer>
       </div>
-    </div>
+    </section>
   );
 }
-

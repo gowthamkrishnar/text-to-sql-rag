@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { History, Clock, Database, ChevronRight, ShieldAlert } from 'lucide-react';
 import { fetchQueryHistory, HistoryItem } from '@/services/api';
 
 interface HistorySidebarProps {
@@ -28,70 +27,52 @@ export default function HistorySidebar({ onSelectQuery, currentPrompt }: History
   }, [currentPrompt]);
 
   return (
-    <div className="w-full claude-card p-5 border border-[#2b2b27] flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#2b2b27]">
-        <div className="flex items-center space-x-2">
-          <History className="w-4 h-4 text-[#d97757]" />
-          <h3 className="font-semibold text-[#f3f3ee] text-sm">Recent Queries</h3>
-        </div>
-        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#242421] text-[#a1a19a] font-mono">
-          {history.length}
-        </span>
+    <section aria-labelledby="recent-title" className="panel flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-rule">
+        <h2 id="recent-title" className="text-base text-ink">Recent queries</h2>
+        <span className="measured text-sm text-muted">{history.length}</span>
       </div>
 
-      <div className="space-y-2 overflow-y-auto max-h-[550px] pr-1">
+      <div className="overflow-y-auto max-h-[560px] overscroll-contain">
         {loading ? (
-          <div className="py-8 text-center text-[#686861] text-xs">Loading history log…</div>
+          <ul aria-label="Loading history…" className="divide-y divide-rule">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className="px-4 py-3 space-y-2">
+                <div className="skeleton h-3.5 w-4/5" />
+                <div className="skeleton h-3 w-1/3" />
+              </li>
+            ))}
+          </ul>
         ) : history.length === 0 ? (
-          <div className="py-8 text-center text-[#686861] text-xs">No previous queries logged.</div>
+          <p className="px-4 py-8 text-sm text-muted">No questions asked yet. Your queries will be listed here.</p>
         ) : (
-          history.map((item) => {
-            const isBlocked = item.status === 'blocked';
-
-            return (
-              <div
-                key={item.id}
-                onClick={() => onSelectQuery(item.prompt)}
-                className={`p-3 rounded-xl ${
-                  isBlocked
-                    ? 'bg-[#191111] hover:bg-[#201414] border border-rose-950 hover:border-rose-800'
-                    : 'bg-[#111110] hover:bg-[#242421] border border-[#282824] hover:border-[#d97757]/40'
-                } cursor-pointer transition-colors group`}
-              >
-                <div className="flex items-start justify-between">
-                  <p className={`text-xs font-medium ${
-                    isBlocked ? 'text-rose-300 group-hover:text-rose-200' : 'text-[#a1a19a] group-hover:text-[#f4a284]'
-                  } line-clamp-2`}>
-                    {item.prompt}
-                  </p>
-                  <ChevronRight className={`w-3.5 h-3.5 ${
-                    isBlocked ? 'text-rose-500' : 'text-[#686861] group-hover:text-[#d97757]'
-                  } shrink-0 ml-2 mt-0.5 transition-transform group-hover:translate-x-0.5`} />
-                </div>
-
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#242421] text-[10px] text-[#686861] font-mono">
-                  {isBlocked ? (
-                    <span className="flex items-center space-x-1 text-rose-400 font-semibold">
-                      <ShieldAlert className="w-3 h-3 text-rose-400" />
-                      <span>BLOCKED</span>
+          <ul className="divide-y divide-rule">
+            {history.map((item) => {
+              const isBlocked = item.status === 'blocked';
+              return (
+                <li key={item.id}>
+                  <button
+                    onClick={() => onSelectQuery(item.prompt)}
+                    className="w-full text-left px-4 py-3 hover:bg-paper-3 transition-colors duration-[var(--dur-short)] group"
+                  >
+                    <span className="block text-sm text-ink-2 group-hover:text-ink line-clamp-2">{item.prompt}</span>
+                    <span className="mt-2 flex items-center gap-3 text-sm">
+                      {isBlocked ? (
+                        <span className="text-bad">Blocked</span>
+                      ) : item.status === 'error' ? (
+                        <span className="text-bad">Failed</span>
+                      ) : (
+                        <span className="measured text-cool">{item.row_count} rows</span>
+                      )}
+                      {!isBlocked && <span className="measured text-muted">{item.execution_time_ms} ms</span>}
                     </span>
-                  ) : (
-                    <span className="flex items-center space-x-1 text-[#a1a19a]">
-                      <Database className="w-3 h-3 text-[#d97757]" />
-                      <span>{item.row_count} rows</span>
-                    </span>
-                  )}
-
-                  <span className={`flex items-center space-x-1 ${isBlocked ? 'text-rose-400/80' : 'text-emerald-400'}`}>
-                    <Clock className="w-3 h-3" />
-                    <span>{isBlocked ? 'Restricted' : `${item.execution_time_ms}ms`}</span>
-                  </span>
-                </div>
-              </div>
-            );
-          })
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
-    </div>
+    </section>
   );
 }

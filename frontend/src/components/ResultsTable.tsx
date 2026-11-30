@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Table as TableIcon, Clock, Database, Search, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 
 interface ResultsTableProps {
   columns: string[];
@@ -36,34 +36,26 @@ export default function ResultsTable({
   const paginatedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
-    <div className="w-full claude-card p-5 shadow-xl flex flex-col h-full">
-      
-      {/* Header bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[#2b2b27]">
-        <div className="flex items-center space-x-3">
-          <div className="p-2 rounded-lg bg-[#242421] border border-[#33332f] text-[#d97757]">
-            <TableIcon className="w-4 h-4" />
+    <section aria-labelledby="results-title" className="panel overflow-hidden">
+      {/* The reading: how many rows came back and how long the database took */}
+      <div className="flex flex-wrap items-end justify-between gap-4 px-4 py-4 border-b border-rule">
+        <div className="flex items-end gap-6">
+          <div>
+            <h3 id="results-title" className="text-sm text-muted mb-2">Rows returned</h3>
+            <p className="reading text-5xl text-cool">{rowCount.toLocaleString()}</p>
           </div>
           <div>
-            <h3 className="font-semibold text-[#f3f3ee] text-sm">Execution Output</h3>
-            <div className="flex items-center space-x-3 text-xs text-[#a1a19a] mt-0.5">
-              <span className="flex items-center space-x-1 font-mono text-[#f3f3ee]">
-                <Database className="w-3.5 h-3.5 text-[#d97757]" />
-                <span>{rowCount} rows</span>
-              </span>
-              <span>•</span>
-              <span className="flex items-center space-x-1 font-mono text-emerald-400">
-                <Clock className="w-3.5 h-3.5" />
-                <span>{executionTimeMs} ms</span>
-              </span>
-            </div>
+            <p className="text-sm text-muted mb-2">Database time</p>
+            <p className="reading text-2xl text-ink-2">
+              {executionTimeMs}
+              <span className="text-base text-muted"> ms</span>
+            </p>
           </div>
         </div>
 
-        {/* Controls: Search + Export */}
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#686861] absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={searchTerm}
@@ -74,57 +66,49 @@ export default function ResultsTable({
               name="result-filter"
               aria-label="Filter result rows"
               autoComplete="off"
-              placeholder="Filter output…"
-              className="pl-8 pr-3 py-1.5 bg-[#111110] border border-[#282824] rounded-lg text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 w-40"
+              placeholder="Filter rows…"
+              className="field pl-8 w-44"
             />
           </div>
-
-          <button
-            onClick={onExportClick}
-            className="flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#242421] hover:bg-[#2e2e2a] text-[#f3f3ee] border border-[#33332f] transition-colors font-medium"
-          >
-            <Download className="w-3.5 h-3.5 text-[#d97757]" />
+          <button onClick={onExportClick} className="btn">
+            <Download className="w-4 h-4" aria-hidden="true" />
             <span>Export</span>
           </button>
         </div>
       </div>
 
       {truncated && (
-        <p role="status" className="mb-3 px-3 py-2 rounded-lg bg-amber-950/40 border border-amber-900/60 text-amber-300 text-xs">
-          Showing only the first {rowCount} rows. The query returned more; add a filter or LIMIT to narrow it.
+        <p role="status" className="px-4 py-3 border-b border-rule bg-paper-3 text-sm text-ink-2">
+          Showing only the first <span className="measured">{rowCount}</span> rows. The query returned more; add a filter or LIMIT to narrow it.
         </p>
       )}
 
-      {/* Table Container */}
-      <div className="flex-1 overflow-x-auto rounded-xl border border-[#2b2b27] bg-[#111110] max-h-[400px]">
+      <div className="overflow-auto max-h-[440px] overscroll-contain">
         {columns.length === 0 || paginatedRows.length === 0 ? (
-          <div className="py-16 text-center text-[#686861] flex flex-col items-center justify-center">
-            <Database className="w-8 h-8 text-[#383833] mb-2" />
-            <p className="text-xs font-medium">No record rows found matching criteria</p>
-          </div>
+          <p className="px-4 py-12 text-sm text-muted text-center">
+            {searchTerm ? 'No rows match this filter. Clear it to see every row.' : 'The query ran but returned no rows.'}
+          </p>
         ) : (
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-[#1c1c1a] text-[#a1a19a] font-semibold sticky top-0 border-b border-[#2b2b27]">
+          <table className="data-table">
+            <thead>
               <tr>
                 {columns.map((col, idx) => (
-                  <th key={idx} className="px-4 py-2.5 uppercase tracking-wider font-mono text-[10px] text-[#f4a284]">
-                    {col}
-                  </th>
+                  <th key={idx} scope="col" translate="no" className={typeof rows[0]?.[col] === 'number' ? '!text-right' : ''}>{col}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#242421] text-[#f3f3ee]">
+            <tbody>
               {paginatedRows.map((row, rIdx) => (
-                <tr key={rIdx} className="hover:bg-[#1a1a18] transition-colors">
-                  {columns.map((col, cIdx) => (
-                    <td key={cIdx} className="px-4 py-2.5 whitespace-nowrap font-mono text-xs text-[#a1a19a]">
-                      {row[col] === null || row[col] === undefined ? (
-                        <span className="text-[#686861] italic">null</span>
-                      ) : (
-                        String(row[col])
-                      )}
-                    </td>
-                  ))}
+                <tr key={rIdx}>
+                  {columns.map((col, cIdx) => {
+                    const val = row[col];
+                    const isNum = typeof val === 'number';
+                    return (
+                      <td key={cIdx} className={`whitespace-nowrap ${isNum ? 'measured text-right' : ''}`}>
+                        {val === null || val === undefined ? <span className="text-muted">null</span> : String(val)}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
@@ -132,33 +116,31 @@ export default function ResultsTable({
         )}
       </div>
 
-      {/* Pagination Bar */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-3 pt-2 text-xs text-[#a1a19a]">
+        <nav aria-label="Result pages" className="flex items-center justify-between px-4 py-2 border-t border-rule text-sm text-muted">
           <span>
-            Page {currentPage} of {totalPages}
+            Page <span className="measured text-ink-2">{currentPage}</span> of <span className="measured text-ink-2">{totalPages}</span>
           </span>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-1">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
               aria-label="Previous page"
-              className="p-1 rounded bg-[#242421] disabled:opacity-40 hover:bg-[#2e2e2a]"
+              className="btn btn--quiet btn--sm"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
               aria-label="Next page"
-              className="p-1 rounded bg-[#242421] disabled:opacity-40 hover:bg-[#2e2e2a]"
+              className="btn btn--quiet btn--sm"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </nav>
       )}
-    </div>
+    </section>
   );
 }
-

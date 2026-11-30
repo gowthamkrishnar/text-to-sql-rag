@@ -2,28 +2,24 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Navbar from '@/components/Navbar';
+import SiteFooter from '@/components/SiteFooter';
 import RagImpactPanel from '@/components/RagImpactPanel';
 import Link from 'next/link';
-import { 
-  BarChart2, CheckCircle2, XCircle, Clock, Database, Target, BrainCircuit, 
-  Play, RefreshCw, Search, ChevronDown, ChevronUp, Copy, Check, Sparkles,
-  Zap, ArrowUpRight, Filter, ExternalLink, Table as TableIcon
-} from 'lucide-react';
+import { Play, RefreshCw, Search, ChevronDown, ChevronUp, Copy, Check } from 'lucide-react';
 import staticBenchmarkData from '@/data/benchmark.json';
-import { 
-  fetchBenchmarks, fetchBenchmarkStatus, triggerBenchmarkRun, 
-  BenchmarkReport, BenchmarkCase 
+import {
+  fetchBenchmarks, fetchBenchmarkStatus, triggerBenchmarkRun,
+  BenchmarkReport, BenchmarkCase
 } from '@/services/api';
 
-function CaseRecordsTable({ 
-  records, 
-  columns, 
+function CaseRecordsTable({
+  records,
+  columns,
   rowCount,
-  sqlQuery,
   prompt
-}: { 
-  records?: Record<string, any>[]; 
-  columns?: string[]; 
+}: {
+  records?: Record<string, any>[];
+  columns?: string[];
   rowCount?: number;
   sqlQuery: string;
   prompt: string;
@@ -32,8 +28,8 @@ function CaseRecordsTable({
   const [page, setPage] = useState(1);
   const pageSize = 8;
 
-  const displayCols = columns && columns.length > 0 
-    ? columns 
+  const displayCols = columns && columns.length > 0
+    ? columns
     : (records && records.length > 0 ? Object.keys(records[0]) : []);
 
   const filtered = (records || []).filter(r => {
@@ -46,19 +42,15 @@ function CaseRecordsTable({
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <div className="space-y-3 p-4 rounded-xl border border-[#2b2b27] bg-[#141413]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#2b2b27]">
-        <div className="flex items-center space-x-2">
-          <Database className="w-4 h-4 text-[#d97757]" />
-          <span className="text-xs font-semibold text-[#f3f3ee]">
-            Database Records Output
+    <div className="panel overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-rule">
+        <h4 className="text-base text-ink">
+          Database records output{' '}
+          <span className="text-sm text-muted ml-1">
+            <span className="measured text-cool">{rowCount || records?.length || 0}</span> rows from PostgreSQL
           </span>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-            {rowCount || records?.length || 0} rows from PostgreSQL
-          </span>
-        </div>
-
-        <div className="flex items-center space-x-2">
+        </h4>
+        <div className="flex items-center gap-2">
           {records && records.length > 0 && (
             <input
               type="text"
@@ -71,42 +63,37 @@ function CaseRecordsTable({
               aria-label="Filter records"
               autoComplete="off"
               placeholder="Filter records…"
-              className="bg-[#0d0d0c] border border-[#2b2b27] rounded-lg px-2.5 py-1 text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 w-36"
+              className="field btn--sm !min-h-8 w-40"
             />
           )}
           <Link
             href={`/?prompt=${encodeURIComponent(prompt)}`}
-            className="px-2.5 py-1 rounded-lg bg-[#242421] hover:bg-[#2c2c28] text-[#f3f3ee] text-xs font-medium border border-[#33332f] transition-colors flex items-center space-x-1.5"
+            className="btn btn--sm"
             title="Open query in Workspace to see charts & visual analytics"
           >
-            <span>Open in Workspace</span>
-            <ExternalLink className="w-3 h-3 text-[#d97757]" />
+            Open in Workspace
           </Link>
         </div>
       </div>
 
       {(!records || records.length === 0) ? (
-        <div className="py-8 text-center text-[#686861] text-xs">
-          No records returned or query produced an empty result set.
-        </div>
+        <p className="px-4 py-8 text-sm text-muted">No records returned or query produced an empty result set.</p>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-[#2b2b27]/60 max-h-[280px]">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#1c1c1a] text-[#f4a284] font-mono text-[10px] uppercase sticky top-0 border-b border-[#2b2b27]">
+          <div className="overflow-auto max-h-[280px] overscroll-contain">
+            <table className="data-table">
+              <thead>
                 <tr>
                   {displayCols.map((col, idx) => (
-                    <th key={idx} className="px-3 py-2 font-semibold tracking-wider whitespace-nowrap">
-                      {col}
-                    </th>
+                    <th key={idx} scope="col" translate="no">{col}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#242421] bg-[#111110]">
+              <tbody>
                 {paginated.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-[#1a1a18] transition-colors font-mono text-[11px]">
+                  <tr key={rIdx}>
                     {displayCols.map((col, cIdx) => (
-                      <td key={cIdx} className="px-3 py-2 text-[#d1d1ca] whitespace-nowrap">
+                      <td key={cIdx} className={`whitespace-nowrap ${typeof row[col] === 'number' ? 'measured text-right' : ''}`}>
                         {String(row[col] ?? '')}
                       </td>
                     ))}
@@ -117,26 +104,16 @@ function CaseRecordsTable({
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#a1a19a] pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-t border-rule text-sm text-muted">
               <span>
-                Showing {(page - 1) * pageSize + 1} to {Math.min(filtered.length, page * pageSize)} of {filtered.length} records
+                Showing <span className="measured">{(page - 1) * pageSize + 1}</span> to{' '}
+                <span className="measured">{Math.min(filtered.length, page * pageSize)}</span> of{' '}
+                <span className="measured">{filtered.length}</span> records
               </span>
-              <div className="flex items-center space-x-2">
-                <button
-                  disabled={page <= 1}
-                  onClick={() => setPage(p => p - 1)}
-                  className="px-2 py-1 rounded bg-[#1c1c1a] border border-[#2b2b27] text-xs disabled:opacity-40 hover:bg-[#252522]"
-                >
-                  Prev
-                </button>
-                <span className="font-mono text-xs">{page} / {totalPages}</span>
-                <button
-                  disabled={page >= totalPages}
-                  onClick={() => setPage(p => p + 1)}
-                  className="px-2 py-1 rounded bg-[#1c1c1a] border border-[#2b2b27] text-xs disabled:opacity-40 hover:bg-[#252522]"
-                >
-                  Next
-                </button>
+              <div className="flex items-center gap-2">
+                <button disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="btn btn--sm">Previous</button>
+                <span className="measured">{page} / {totalPages}</span>
+                <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="btn btn--sm">Next</button>
               </div>
             </div>
           )}
@@ -157,7 +134,6 @@ export default function BenchmarksPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
 
   // Load benchmark metrics from backend on mount
   const loadBenchmarks = async () => {
@@ -174,7 +150,6 @@ export default function BenchmarksPage() {
             total_cases: (prev.cases && prev.cases.length > 0) ? prev.cases.length : (staticBenchmarkData as any).total_cases
           }));
         }
-        setLastRefreshed(new Date());
         if (res.is_running) {
           setIsRunning(true);
         }
@@ -243,7 +218,7 @@ export default function BenchmarksPage() {
 
   const toPct = (val: number) => ((val || 0) * 100).toFixed(1) + '%';
 
-  // Domain counts for badge pills
+  // Domain counts for the filter
   const domainCounts = useMemo(() => {
     const counts: Record<string, number> = { All: cases.length };
     cases.forEach((c: BenchmarkCase) => {
@@ -273,60 +248,59 @@ export default function BenchmarksPage() {
   }, [cases, selectedDomain, selectedDiff, selectedStatus, searchQuery]);
 
   const domainList = ['All', 'University', 'E-Commerce', 'Corporate', 'Cross-Domain'];
+  const runIndex = liveStatus?.current_index || 1;
+  const runTotal = liveStatus?.total_cases || totalCases;
+
+  // The secondary readings; execution accuracy leads on its own
+  const secondary = [
+    {
+      label: 'Generation success',
+      value: toPct(metrics.generation_success_rate),
+      note: <>Zero syntax crashes, <span className="measured">{totalCases}/{totalCases}</span> clean</>,
+    },
+    {
+      label: 'Exact match (EM)',
+      value: toPct(metrics.exact_match_rate),
+      note: <>Identical SQL syntax, <span className="measured">{Math.round(metrics.exact_match_rate * totalCases)}/{totalCases}</span> strict</>,
+      claim: 'Spider EM',
+    },
+    {
+      label: 'Average latency',
+      value: `${(metrics.avg_latency_ms || 0).toFixed(0)} ms`,
+      note: <>Generation + DB execution</>,
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        
-        {/* Header & Controls */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#2b2b27]">
-          <div>
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#d97757] to-[#b3593d] flex items-center justify-center shadow-lg shadow-[#d97757]/20">
-                <BarChart2 className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <div className="flex items-center space-x-2">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f3f3ee]">
-                    AI Accuracy Benchmarks & Records
-                  </h1>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Live Real-Time
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-[#a1a19a] mt-1">
-                  Spider-standard Text-to-SQL evaluation on 30 cross-domain queries • PostgreSQL 16
-                </p>
-              </div>
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+        {/* Head */}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-6 border-b border-rule">
+          <div className="max-w-[60ch]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="text-2xl sm:text-3xl text-ink">AI Accuracy Benchmarks &amp; Records</h1>
+              <span className="chip chip--ok">Live</span>
             </div>
+            <p className="text-lg text-ink-2 mt-2">
+              Spider-standard Text-to-SQL evaluation on 30 cross-domain queries, run on PostgreSQL 16.
+            </p>
           </div>
-
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={loadBenchmarks}
-              disabled={loading || isRunning}
-              className="px-3.5 py-2 rounded-lg border border-[#2b2b27] bg-[#1c1c1a] hover:bg-[#252522] text-[#f3f3ee] text-xs font-medium transition-colors flex items-center space-x-2 disabled:opacity-50"
-              title="Refresh benchmark data from server"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#a1a19a] ${loading ? 'animate-spin' : ''}`} />
+          <div className="flex items-center gap-2">
+            <button onClick={loadBenchmarks} disabled={loading || isRunning} className="btn" title="Refresh benchmark data from server">
+              <RefreshCw className={`w-4 h-4 ${loading ? 'spin' : ''}`} aria-hidden="true" />
               <span>Refresh</span>
             </button>
-
-            <button
-              onClick={handleStartRun}
-              disabled={isRunning}
-              className="px-4 py-2 rounded-lg bg-[#d97757] hover:bg-[#c26547] text-white text-xs font-semibold shadow-md shadow-[#d97757]/25 transition-colors flex items-center space-x-2 disabled:opacity-60"
-            >
+            <button onClick={handleStartRun} disabled={isRunning} className="btn btn--primary">
               {isRunning ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Evaluating ({liveStatus?.current_index || 1}/{liveStatus?.total_cases || totalCases})...</span>
+                  <RefreshCw className="w-4 h-4 spin" aria-hidden="true" />
+                  <span>Evaluating {runIndex}/{runTotal}…</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <Play className="w-4 h-4" aria-hidden="true" />
                   <span>Run Live Benchmark</span>
                 </>
               )}
@@ -334,416 +308,238 @@ export default function BenchmarksPage() {
           </div>
         </div>
 
-        {/* Live Running Progress Banner */}
+        {/* Live run */}
         {isRunning && (
-          <div className="p-4 rounded-xl border border-[#d97757]/40 bg-[#d97757]/10 backdrop-blur-sm space-y-3 animate-pulse">
-            <div className="flex items-center justify-between text-xs font-medium text-[#f3f3ee]">
-              <div className="flex items-center space-x-2">
-                <span className="w-2 h-2 rounded-full bg-[#d97757] animate-ping" />
-                <span>Running Real-time Spider Evaluation: Case {liveStatus?.current_index || 1} of {liveStatus?.total_cases || totalCases}</span>
-              </div>
-              <span className="font-mono text-[#d97757]">{liveStatus?.current_case_id || 'Evaluating'}</span>
+          <section aria-live="polite" className="panel px-4 py-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="text-ink">
+                Running the Spider evaluation: case <span className="measured">{runIndex}</span> of <span className="measured">{runTotal}</span>
+              </span>
+              <span className="measured text-cool">{liveStatus?.current_case_id || 'Evaluating'}</span>
             </div>
-            <div className="w-full bg-[#1c1c1a] rounded-full h-2 overflow-hidden">
-              <div 
-                className="bg-gradient-to-r from-[#d97757] to-emerald-400 h-2 rounded-full transition-[width] duration-300"
-                style={{ width: `${Math.round(((liveStatus?.current_index || 1) / (liveStatus?.total_cases || totalCases)) * 100)}%` }}
-              />
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={runTotal}
+              aria-valuenow={runIndex}
+              aria-label="Benchmark progress"
+              className="w-full h-1.5 bg-rule rounded-full overflow-hidden"
+            >
+              <div className="h-1.5 bg-cool origin-left transition-transform duration-300" style={{ transform: `scaleX(${Math.min(1, runIndex / runTotal)})` }} />
             </div>
-            <p className="text-[11px] text-[#a1a19a] font-mono truncate">
-              Evaluating: {liveStatus?.current_prompt || 'Generating SQL with Google Gemini AI…'}
+            <p className="measured text-sm text-muted truncate">
+              {liveStatus?.current_prompt || 'Generating SQL with Google Gemini AI…'}
             </p>
-          </div>
+          </section>
         )}
 
-        {/* Top Metric Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          {/* Execution Accuracy */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-emerald-500/40 transition-colors">
-            <div className="flex items-center justify-between text-[#a1a19a] mb-2">
-              <div className="flex items-center space-x-2">
-                <Target className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Execution Accuracy</span>
-              </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-bold">
-                +20.0% vs Old
-              </span>
+        {/* Readings: execution accuracy leads, the rest sit beside it */}
+        <section aria-label="Benchmark metrics" className="panels grid-cols-1 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div className="px-5 py-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <h2 className="text-sm text-muted">Execution accuracy</h2>
             </div>
-            <div className="text-3xl font-extrabold text-[#f3f3ee] tracking-tight">
-              {toPct(metrics.execution_accuracy)}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-[#a1a19a]">
-              <span>Spider EA Metric</span>
-              <span className="font-mono text-emerald-400 font-semibold">
-                {Math.round(metrics.execution_accuracy * totalCases)}/{totalCases} Passed
-              </span>
-            </div>
-            <div className="w-full bg-[#2b2b27] rounded-full h-1.5 mt-3 overflow-hidden">
-              <div 
-                className="bg-emerald-400 h-1.5 rounded-full" 
-                style={{ width: toPct(metrics.execution_accuracy) }} 
-              />
-            </div>
+            <p className="reading text-5xl text-cool mt-3">{toPct(metrics.execution_accuracy)}</p>
+            <p className="text-sm text-muted mt-3">
+              Spider EA metric, <span className="measured text-ok">{Math.round(metrics.execution_accuracy * totalCases)}/{totalCases}</span> passed
+            </p>
           </div>
-
-          {/* Generation Success */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-blue-500/40 transition-colors">
-            <div className="flex items-center justify-between text-[#a1a19a] mb-2">
-              <div className="flex items-center space-x-2">
-                <BrainCircuit className="w-4 h-4 text-blue-400" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">Generation Success</span>
+          {secondary.map((m) => (
+            <div key={m.label} className="px-5 py-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <h2 className="text-sm text-muted">{m.label}</h2>
+                {m.claim && <span className="text-sm text-muted">{m.claim}</span>}
               </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 font-bold">
-                100% Valid
-              </span>
+              <p className="reading text-3xl mt-3">{m.value}</p>
+              <p className="text-sm text-muted mt-3">{m.note}</p>
             </div>
-            <div className="text-3xl font-extrabold text-[#f3f3ee] tracking-tight">
-              {toPct(metrics.generation_success_rate)}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-[#a1a19a]">
-              <span>Zero syntax crashes</span>
-              <span className="font-mono text-blue-400 font-semibold">{totalCases}/{totalCases} Clean</span>
-            </div>
-            <div className="w-full bg-[#2b2b27] rounded-full h-1.5 mt-3 overflow-hidden">
-              <div 
-                className="bg-blue-400 h-1.5 rounded-full" 
-                style={{ width: toPct(metrics.generation_success_rate) }} 
-              />
-            </div>
-          </div>
+          ))}
+        </section>
 
-          {/* Exact Clause Match */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-purple-500/40 transition-colors">
-            <div className="flex items-center justify-between text-[#a1a19a] mb-2">
-              <div className="flex items-center space-x-2">
-                <Database className="w-4 h-4 text-purple-400" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-purple-400">Exact Match (EM)</span>
-              </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 font-bold">
-                Spider EM
-              </span>
-            </div>
-            <div className="text-3xl font-extrabold text-[#f3f3ee] tracking-tight">
-              {toPct(metrics.exact_match_rate)}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-[#a1a19a]">
-              <span>Identical SQL syntax</span>
-              <span className="font-mono text-purple-400 font-semibold">
-                {Math.round(metrics.exact_match_rate * totalCases)}/{totalCases} Strict
-              </span>
-            </div>
-            <div className="w-full bg-[#2b2b27] rounded-full h-1.5 mt-3 overflow-hidden">
-              <div 
-                className="bg-purple-400 h-1.5 rounded-full" 
-                style={{ width: toPct(metrics.exact_match_rate) }} 
-              />
-            </div>
-          </div>
-
-          {/* Average Latency */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-amber-500/40 transition-colors">
-            <div className="flex items-center justify-between text-[#a1a19a] mb-2">
-              <div className="flex items-center space-x-2">
-                <Clock className="w-4 h-4 text-amber-400" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">Avg Latency</span>
-              </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 font-bold">
-                6.5x Faster
-              </span>
-            </div>
-            <div className="text-3xl font-extrabold text-[#f3f3ee] tracking-tight">
-              {(metrics.avg_latency_ms || 0).toFixed(0)} <span className="text-lg font-normal text-[#a1a19a]">ms</span>
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-[#a1a19a]">
-              <span>Generation + DB execution</span>
-              <span className="font-mono text-amber-400 font-semibold">~2.3s avg</span>
-            </div>
-            <div className="w-full bg-[#2b2b27] rounded-full h-1.5 mt-3 overflow-hidden">
-              <div 
-                className="bg-amber-400 h-1.5 rounded-full" 
-                style={{ width: `${Math.min(100, Math.max(15, (metrics.avg_latency_ms / 5000) * 100))}%` }} 
-              />
-            </div>
-          </div>
-
-        </div>
-
-        {/* Retrieval (RAG) impact: on/off runs, ablation and past queries */}
         <RagImpactPanel />
 
-        {/* Filter and Search Bar */}
-        <div className="claude-card p-4 border border-[#2b2b27] bg-[#1c1c1a] flex flex-col md:flex-row items-center justify-between gap-4">
-          
-          {/* Domain tabs */}
-          <div className="flex items-center space-x-1.5 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
-            {domainList.map(dom => (
-              <button
-                key={dom}
-                onClick={() => setSelectedDomain(dom)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center space-x-1.5 ${
-                  selectedDomain === dom 
-                    ? 'bg-[#d97757] text-white shadow-sm' 
-                    : 'text-[#a1a19a] hover:text-[#f3f3ee] hover:bg-[#252522]'
-                }`}
-              >
-                <span>{dom}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  selectedDomain === dom ? 'bg-black/30 text-white' : 'bg-[#2b2b27] text-[#a1a19a]'
-                }`}>
-                  {domainCounts[dom] || 0}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Search & Status Filters */}
-          <div className="flex items-center space-x-3 w-full md:w-auto justify-end">
-            
-            {/* Status Selector */}
-            <select
-              value={selectedStatus}
-              aria-label="Filter by status"
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="bg-[#141413] border border-[#2b2b27] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f3ee] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40"
-            >
-              <option value="All">All Statuses</option>
-              <option value="Passed">Passed (EA✓)</option>
-              <option value="Failed">Failed (EA✗)</option>
-            </select>
-
-            {/* Difficulty Selector */}
-            <select
-              value={selectedDiff}
-              aria-label="Filter by difficulty"
-              onChange={(e) => setSelectedDiff(e.target.value)}
-              className="bg-[#141413] border border-[#2b2b27] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f3ee] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40"
-            >
-              <option value="All">All Difficulties</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-
-            {/* Search Input */}
-            <div className="relative min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-[#686861] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                name="benchmark-search"
-                aria-label="Search prompts, SQL and records"
-                autoComplete="off"
-                placeholder="Search prompt, SQL, or records…"
-                className="w-full bg-[#141413] border border-[#2b2b27] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Detailed Results Table with Records Column */}
-        <div className="claude-card overflow-hidden border border-[#2b2b27] bg-[#1c1c1a]">
-          <div className="p-4 border-b border-[#2b2b27] bg-[#141413] flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <h2 className="text-sm font-semibold text-[#f3f3ee]">
-                Benchmark Questions & Records ({filteredCases.length} of {totalCases} queries)
-              </h2>
-            </div>
-            <span className="text-[11px] text-[#a1a19a]">
-              Last evaluated: {new Date(data?.run_timestamp || Date.now()).toLocaleTimeString()}
+        {/* Cases */}
+        <section aria-labelledby="cases-title" className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="cases-title" className="text-2xl text-ink">
+              Benchmark questions and records{' '}
+              <span className="text-base text-muted">
+                <span className="measured">{filteredCases.length}</span> of <span className="measured">{totalCases}</span> queries
+              </span>
+            </h2>
+            <span className="text-sm text-muted">
+              Last evaluated <span className="measured">{new Date(data?.run_timestamp || Date.now()).toLocaleTimeString()}</span>
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-[#1a1a18] text-[#a1a19a] border-b border-[#2b2b27]">
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider w-[50px]">Status</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider w-[80px]">ID</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider w-[100px]">Domain</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider w-[80px]">Diff</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider">Natural Language Prompt</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider w-[100px]">Records</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-right w-[80px]">Latency</th>
-                  <th className="px-4 py-3 font-semibold uppercase tracking-wider text-center w-[60px]">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#2b2b27]">
-                {filteredCases.map((c: BenchmarkCase, i: number) => {
-                  const isExpanded = expandedId === c.id;
-                  const rowCount = c.generated_row_count ?? c.records?.length ?? 0;
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div role="group" aria-label="Domain" className="inline-flex flex-wrap gap-1 p-0.5 rounded-[var(--radius-control)] border border-rule bg-paper-3 self-start">
+              {domainList.map(dom => (
+                <button
+                  key={dom}
+                  onClick={() => setSelectedDomain(dom)}
+                  aria-pressed={selectedDomain === dom}
+                  className={`min-h-8 px-3 rounded-[calc(var(--radius-control)-2px)] text-sm font-medium whitespace-nowrap transition-colors duration-[var(--dur-short)] border ${
+                    selectedDomain === dom ? 'bg-paper-2 text-ink border-rule-2' : 'text-muted hover:text-ink border-transparent'
+                  }`}
+                >
+                  {dom} <span className="measured text-muted ml-1">{domainCounts[dom] || 0}</span>
+                </button>
+              ))}
+            </div>
 
-                  return (
-                    <React.Fragment key={c.id || i}>
-                      <tr 
-                        onClick={() => setExpandedId(isExpanded ? null : c.id)}
-                        className={`hover:bg-[#242421] transition-colors cursor-pointer group ${isExpanded ? 'bg-[#22221f]' : ''}`}
-                      >
-                        <td className="px-4 py-3">
-                          {c.exec_accuracy ? (
-                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-400">
-                              <CheckCircle2 className="w-4 h-4" />
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-500/15 text-rose-400">
-                              <XCircle className="w-4 h-4" />
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-[#a1a19a]">
-                          {c.id}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-[#a1a19a]">
-                          {c.domain}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider ${
-                            c.difficulty === 'easy' ? 'bg-emerald-950/40 text-emerald-400 border border-emerald-800/30' :
-                            c.difficulty === 'medium' ? 'bg-amber-950/40 text-amber-400 border border-amber-800/30' :
-                            'bg-rose-950/40 text-rose-400 border border-rose-800/30'
-                          }`}>
-                            {c.difficulty}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-[#f3f3ee] group-hover:text-white transition-colors">
-                            {c.prompt}
-                          </div>
-                          <div className="font-mono text-[11px] text-[#686861] group-hover:text-[#a1a19a] transition-colors truncate max-w-xl mt-0.5">
-                            {c.generated_sql || 'No SQL generated'}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px]">
-                          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-[#1c1c1a] border border-[#2b2b27] text-emerald-400 font-semibold">
-                            <Database className="w-3 h-3 text-[#d97757]" />
-                            <span>{rowCount} rows</span>
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono text-[#a1a19a] whitespace-nowrap">
-                          {(c.latency_ms || 0).toFixed(0)}ms
-                        </td>
-                        <td className="px-4 py-3 text-center text-[#a1a19a]">
-                          {isExpanded ? (
-                            <ChevronUp className="w-4 h-4 mx-auto text-[#d97757]" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 mx-auto group-hover:text-[#f3f3ee]" />
-                          )}
-                        </td>
-                      </tr>
+            <div className="flex flex-wrap items-center gap-2">
+              <select value={selectedStatus} aria-label="Filter by status" onChange={(e) => setSelectedStatus(e.target.value)} className="field !w-auto">
+                <option value="All">All statuses</option>
+                <option value="Passed">Passed</option>
+                <option value="Failed">Failed</option>
+              </select>
+              <select value={selectedDiff} aria-label="Filter by difficulty" onChange={(e) => setSelectedDiff(e.target.value)} className="field !w-auto">
+                <option value="All">All difficulties</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  name="benchmark-search"
+                  aria-label="Search prompts, SQL and records"
+                  autoComplete="off"
+                  placeholder="Search prompt, SQL, or ID…"
+                  className="field pl-8"
+                />
+              </div>
+            </div>
+          </div>
 
-                      {/* Expanded Drawer: Both SQL and Records Output Table */}
-                      {isExpanded && (
-                        <tr className="bg-[#181816] border-b border-[#2b2b27]">
-                          <td colSpan={8} className="p-4 sm:p-6 space-y-5">
-                            
-                            {/* 1. Database Records Output Table */}
-                            <CaseRecordsTable
-                              records={c.records}
-                              columns={c.columns}
-                              rowCount={c.generated_row_count}
-                              sqlQuery={c.generated_sql}
-                              prompt={c.prompt}
-                            />
+          <div className="panel overflow-x-auto">
+            {filteredCases.length === 0 ? (
+              <div className="px-5 py-8">
+                <p className="text-base text-ink">No questions match these filters.</p>
+                <button
+                  onClick={() => { setSelectedDomain('All'); setSelectedDiff('All'); setSelectedStatus('All'); setSearchQuery(''); }}
+                  className="btn mt-3"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-[90px]">Status</th>
+                    <th scope="col" className="w-[90px]">ID</th>
+                    <th scope="col" className="w-[110px]">Domain</th>
+                    <th scope="col" className="w-[90px]">Difficulty</th>
+                    <th scope="col">Natural language prompt</th>
+                    <th scope="col" className="w-[90px] !text-right">Records</th>
+                    <th scope="col" className="w-[90px] !text-right">Latency</th>
+                    <th scope="col" className="w-[70px]"><span className="sr-only">Details</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCases.map((c: BenchmarkCase, i: number) => {
+                    const isExpanded = expandedId === c.id;
+                    const rowCount = c.generated_row_count ?? c.records?.length ?? 0;
+                    const toggle = () => setExpandedId(isExpanded ? null : c.id);
 
-                            {/* 2. SQL Comparison Card */}
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                              
-                              {/* AI Generated SQL */}
-                              <div className="p-4 rounded-xl border border-[#2b2b27] bg-[#141413] space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center space-x-2">
-                                    <Sparkles className="w-3.5 h-3.5 text-[#d97757]" />
-                                    <span className="text-xs font-semibold text-[#f3f3ee]">AI Generated SQL</span>
-                                  </div>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleCopy(c.id + '-gen', c.generated_sql);
-                                    }}
-                                    className="p-1 rounded hover:bg-[#2b2b27] text-[#a1a19a] hover:text-[#f3f3ee] transition-colors"
-                                    title="Copy Generated SQL"
-                                  >
-                                    {copiedId === c.id + '-gen' ? (
-                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                    ) : (
-                                      <Copy className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                </div>
-                                <pre className="p-3 rounded-lg bg-[#0d0d0c] font-mono text-[11px] text-[#f4a284] overflow-x-auto whitespace-pre-wrap leading-relaxed">
-                                  {c.generated_sql || 'No SQL generated'}
-                                </pre>
-                              </div>
-
-                              {/* Gold Ground-Truth SQL */}
-                              <div className="p-4 rounded-xl border border-[#2b2b27] bg-[#141413] space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center space-x-2">
-                                    <Target className="w-3.5 h-3.5 text-emerald-400" />
-                                    <span className="text-xs font-semibold text-[#f3f3ee]">Spider Gold Ground-Truth SQL</span>
-                                  </div>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleCopy(c.id + '-gold', c.gold_sql);
-                                    }}
-                                    className="p-1 rounded hover:bg-[#2b2b27] text-[#a1a19a] hover:text-[#f3f3ee] transition-colors"
-                                    title="Copy Gold SQL"
-                                  >
-                                    {copiedId === c.id + '-gold' ? (
-                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                    ) : (
-                                      <Copy className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                </div>
-                                <pre className="p-3 rounded-lg bg-[#0d0d0c] font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap leading-relaxed">
-                                  {c.gold_sql}
-                                </pre>
-                              </div>
+                    return (
+                      <React.Fragment key={c.id || i}>
+                        <tr onClick={toggle} className={`cursor-pointer ${isExpanded ? '[&>td]:!bg-paper-3' : ''}`}>
+                          <td>
+                            <span className={`chip ${c.exec_accuracy ? 'chip--ok' : 'chip--bad'}`}>{c.exec_accuracy ? 'Passed' : 'Failed'}</span>
+                          </td>
+                          <td className="measured text-muted whitespace-nowrap">{c.id}</td>
+                          <td className="text-muted whitespace-nowrap">{c.domain}</td>
+                          <td className="text-muted whitespace-nowrap capitalize">{c.difficulty}</td>
+                          <td>
+                            <div className="text-ink">{c.prompt}</div>
+                            <div className="measured text-sm text-muted truncate max-w-xl mt-0.5" translate="no">
+                              {c.generated_sql || 'No SQL generated'}
                             </div>
-
-                            {/* 3. Evaluation Badges & Status */}
-                            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#2b2b27]/60 text-xs">
-                              <span className="text-[#a1a19a] mr-2">Evaluation Metrics:</span>
-                              
-                              <span className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold flex items-center space-x-1.5 ${
-                                c.exec_accuracy ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                              }`}>
-                                {c.exec_accuracy ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
-                                <span>Execution Accuracy: {c.exec_accuracy ? 'Passed (EA✓)' : 'Failed'}</span>
-                              </span>
-
-                              <span className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold flex items-center space-x-1.5 ${
-                                c.generation_success ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                              }`}>
-                                <span>Syntax Status: {c.generation_success ? 'Valid' : 'Invalid'}</span>
-                              </span>
-
-                              <span className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold flex items-center space-x-1.5 ${
-                                c.exact_match ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20' : 'bg-neutral-800 text-[#a1a19a]'
-                              }`}>
-                                <span>Exact Clause Match: {c.exact_match ? 'Yes (EM✓)' : 'Semantic Variant'}</span>
-                              </span>
-
-                              <span className="ml-auto font-mono text-[#a1a19a] text-[11px]">
-                                Latency: {c.latency_ms?.toFixed(1)} ms
-                              </span>
-                            </div>
-
+                          </td>
+                          <td className="measured text-cool text-right whitespace-nowrap">{rowCount}</td>
+                          <td className="measured text-right whitespace-nowrap">{(c.latency_ms || 0).toFixed(0)} ms</td>
+                          <td className="text-right">
+                            <button
+                              onClick={(e) => { e.stopPropagation(); toggle(); }}
+                              aria-expanded={isExpanded}
+                              aria-label={`${isExpanded ? 'Hide' : 'Show'} details for ${c.id}`}
+                              className="btn btn--quiet btn--sm"
+                            >
+                              {isExpanded ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
+                            </button>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
 
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={8} className="!bg-paper-3 !p-4 sm:!p-5">
+                              <div className="space-y-4">
+                                <CaseRecordsTable
+                                  records={c.records}
+                                  columns={c.columns}
+                                  rowCount={c.generated_row_count}
+                                  sqlQuery={c.generated_sql}
+                                  prompt={c.prompt}
+                                />
+
+                                {/* Generated vs gold, as one diff panel */}
+                                <div className="panels grid-cols-1 lg:grid-cols-2">
+                                  {([
+                                    { id: '-gen', title: 'AI generated SQL', sql: c.generated_sql || 'No SQL generated', copy: c.generated_sql, tone: 'text-cool' },
+                                    { id: '-gold', title: 'Spider gold ground-truth SQL', sql: c.gold_sql, copy: c.gold_sql, tone: 'text-ink-2' },
+                                  ] as const).map((s) => (
+                                    <div key={s.id} className="px-4 py-3 space-y-2">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <h4 className="text-sm text-muted">{s.title}</h4>
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); handleCopy(c.id + s.id, s.copy); }}
+                                          aria-label={`Copy ${s.title}`}
+                                          className="btn btn--quiet btn--sm"
+                                        >
+                                          {copiedId === c.id + s.id ? <Check className="w-4 h-4 text-ok" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
+                                        </button>
+                                      </div>
+                                      <pre className={`well px-3 py-3 measured text-sm whitespace-pre-wrap break-words leading-relaxed ${s.tone}`} translate="no">{s.sql}</pre>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 text-sm">
+                                  <span className="text-muted mr-1">Evaluation</span>
+                                  <span className={`chip ${c.exec_accuracy ? 'chip--ok' : 'chip--bad'}`}>
+                                    Execution accuracy: {c.exec_accuracy ? 'passed' : 'failed'}
+                                  </span>
+                                  <span className={`chip ${c.generation_success ? 'chip--ok' : 'chip--bad'}`}>
+                                    Syntax: {c.generation_success ? 'valid' : 'invalid'}
+                                  </span>
+                                  <span className={`chip ${c.exact_match ? 'chip--ok' : ''}`}>
+                                    Exact clause match: {c.exact_match ? 'yes' : 'semantic variant'}
+                                  </span>
+                                  <span className="ml-auto text-muted">
+                                    Latency <span className="measured text-ink-2">{c.latency_ms?.toFixed(1)} ms</span>
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

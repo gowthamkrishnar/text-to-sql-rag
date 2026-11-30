@@ -66,6 +66,8 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=None, help="only the first N cases (quick check)")
     ap.add_argument("--delay", type=float, default=1.5, help="seconds between API calls")
     ap.add_argument("--output", default=None)
+    ap.add_argument("--repair", action="store_true",
+                    help="let failed SQL be corrected once with the database error (off = same setup as the paper)")
     args = ap.parse_args()
 
     keys = [c.strip().upper() for c in args.configs.split(",") if c.strip()]
@@ -85,10 +87,11 @@ def main() -> int:
     all_results: Dict[str, List[Dict[str, Any]]] = {}
     for key in keys:
         cfg = CONFIGS[key]
-        print(f"--- {key}: {cfg['label']}  {cfg['opts']}")
+        opts = {**cfg["opts"], "sql_repair": args.repair}
+        print(f"--- {key}: {cfg['label']}  {opts}")
         results = []
         for i, case in enumerate(suite, 1):
-            r = _evaluate_case(case, args.api_url, engine, args.delay, extra=cfg["opts"])
+            r = _evaluate_case(case, args.api_url, engine, args.delay, extra=opts)
             results.append(r)
             print(f"  [{i:02d}/{len(suite)}] {case['id']:<10} {'EA✓' if r['exec_accuracy'] else 'EA✗'}"
                   f"{'  ' + str(r['error'])[:50] if r['error'] else ''}")

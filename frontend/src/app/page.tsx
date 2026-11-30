@@ -10,6 +10,7 @@ import HistorySidebar from '@/components/HistorySidebar';
 import ExportModal from '@/components/ExportModal';
 import SecurityRestrictionCard from '@/components/SecurityRestrictionCard';
 import RagContextCard from '@/components/RagContextCard';
+import QueryQualityCard from '@/components/QueryQualityCard';
 import Link from 'next/link';
 import { processTextToSqlQuery, apiClient, QueryResponse, fetchRagStatus, RagStatus } from '@/services/api';
 import { AlertTriangle, Sparkles, Database, Terminal, Cpu, Target, Layers } from 'lucide-react';
@@ -66,6 +67,9 @@ export default function Dashboard() {
           ...currentQueryResponse,
           generated_sql: sql,
           rag: undefined, // manually edited/executed SQL is no longer the retrieval-assisted output
+          confidence: undefined,
+          repair: undefined,
+          history_id: undefined,
           blocked: isBlocked,
           is_safe: !isBlocked,
           blocked_sql: isBlocked ? sql : undefined,
@@ -101,7 +105,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         
         {/* Main Header Banner */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2b2b27]">
@@ -117,10 +121,10 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="flex items-center space-x-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
             <Link
               href="/benchmarks"
-              className="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono flex items-center space-x-1.5 hover:bg-emerald-500/20 transition-all shadow-sm"
+              className="text-xs px-3 py-1.5 rounded-lg whitespace-nowrap bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono flex items-center space-x-1.5 hover:bg-emerald-500/20 transition-colors shadow-sm"
               title="View live Spider benchmark accuracy"
             >
               <Target className="w-3.5 h-3.5 text-emerald-400" />
@@ -128,7 +132,7 @@ export default function Dashboard() {
             </Link>
             {ragStatus?.available && (
               <span
-                className={`text-xs px-3 py-1.5 rounded-lg border font-mono flex items-center space-x-1.5 ${
+                className={`text-xs px-3 py-1.5 rounded-lg whitespace-nowrap border font-mono flex items-center space-x-1.5 ${
                   useRag && (ragStatus.examples_enabled || ragStatus.schema_enabled)
                     ? 'bg-[#d97757]/10 border-[#d97757]/30 text-[#f4a284]'
                     : 'bg-[#1c1c1a] border-[#2b2b27] text-[#686861]'
@@ -143,11 +147,11 @@ export default function Dashboard() {
                 </span>
               </span>
             )}
-            <span className="text-xs px-3 py-1.5 rounded-lg bg-[#1c1c1a] border border-[#2b2b27] text-[#a1a19a] font-mono flex items-center space-x-1.5">
+            <span className="text-xs px-3 py-1.5 rounded-lg whitespace-nowrap bg-[#1c1c1a] border border-[#2b2b27] text-[#a1a19a] font-mono flex items-center space-x-1.5">
               <Cpu className="w-3.5 h-3.5 text-[#d97757]" />
               <span>Google Gemini AI</span>
             </span>
-            <span className="text-xs px-3 py-1.5 rounded-lg bg-[#1c1c1a] border border-[#2b2b27] text-emerald-400 font-mono flex items-center space-x-1.5">
+            <span className="text-xs px-3 py-1.5 rounded-lg whitespace-nowrap bg-[#1c1c1a] border border-[#2b2b27] text-emerald-400 font-mono flex items-center space-x-1.5">
               <Database className="w-3.5 h-3.5 text-emerald-400" />
               <span>PostgreSQL Active</span>
             </span>
@@ -159,7 +163,7 @@ export default function Dashboard() {
 
         {/* Error Alert Banner (Only for network/runtime errors, not security blocks) */}
         {error && (
-          <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-900/60 text-rose-300 text-xs flex items-center space-x-3">
+          <div role="alert" className="p-4 rounded-xl bg-rose-950/40 border border-rose-900/60 text-rose-300 text-xs flex items-center space-x-3">
             <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
@@ -204,6 +208,18 @@ export default function Dashboard() {
                 onExecute={handleExecuteCustomSql}
                 isLoading={loading}
                 isBlocked={currentQueryResponse.blocked}
+              />
+            )}
+
+            {/* Confidence, auto-fix note and thumbs up/down for the generated query */}
+            {currentQueryResponse?.confidence && !currentQueryResponse.blocked && (
+              <QueryQualityCard
+                key={`${currentQueryResponse.history_id ?? ''}-${currentQueryResponse.generated_sql}`}
+                prompt={currentQueryResponse.prompt}
+                sql={currentQueryResponse.generated_sql}
+                historyId={currentQueryResponse.history_id}
+                confidence={currentQueryResponse.confidence}
+                repair={currentQueryResponse.repair}
               />
             )}
 

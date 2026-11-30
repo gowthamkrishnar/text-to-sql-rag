@@ -14,6 +14,17 @@ CREATE TABLE IF NOT EXISTS query_history (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Thumbs up / down on generated queries (not visible to the read-only query role)
+CREATE TABLE IF NOT EXISTS query_feedback (
+    id SERIAL PRIMARY KEY,
+    history_id INT,
+    prompt TEXT NOT NULL,
+    sql_query TEXT NOT NULL,
+    rating SMALLINT NOT NULL,
+    comment TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- -------------------------------------------------------------
 -- DOMAIN 1: UNIVERSITY & EDUCATION
 -- -------------------------------------------------------------

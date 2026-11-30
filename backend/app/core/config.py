@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # If it cannot log in, queries still run on the main user inside a read-only transaction.
     POSTGRES_READER_USER: str = "text2sql_reader"
     POSTGRES_READER_PASSWORD: str = "readerpassword"
+    # When generated SQL fails in the database, send the error back to the model for a corrected query
+    SQL_REPAIR_ENABLED: bool = True
+    SQL_REPAIR_MAX_RETRIES: int = 1
 
     # Google Gemini AI Model Settings
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

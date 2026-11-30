@@ -99,7 +99,7 @@ export default function RagImpactPanel() {
                 key={mode}
                 onClick={() => startBench(mode === 'on')}
                 disabled={!!benchRunning}
-                className="flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#242421] hover:bg-[#2e2e2a] text-[#f3f3ee] border border-[#33332f] hover:border-[#d97757]/50 transition-all disabled:opacity-50"
+                className="flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-lg bg-[#242421] hover:bg-[#2e2e2a] text-[#f3f3ee] border border-[#33332f] hover:border-[#d97757]/50 transition-colors disabled:opacity-50"
               >
                 {benchRunning === mode ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#d97757]" /> : <Play className="w-3 h-3 fill-current text-[#d97757]" />}
                 <span>{benchRunning === mode ? 'Running…' : `Run with RAG ${mode}`}</span>
@@ -175,7 +175,7 @@ export default function RagImpactPanel() {
           <button
             onClick={startHistory}
             disabled={histRunning}
-            className="self-start flex items-center space-x-1.5 text-xs px-3.5 py-1.5 rounded-lg bg-[#d97757] hover:bg-[#e28363] text-white font-medium shadow-sm transition-all disabled:opacity-60"
+            className="self-start flex items-center space-x-1.5 text-xs px-3.5 py-1.5 rounded-lg bg-[#d97757] hover:bg-[#e28363] text-white font-medium shadow-sm transition-colors disabled:opacity-60"
           >
             {histRunning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
             <span>{histRunning ? `Running ${hist?.status.done}/${hist?.status.total}…` : 'Re-run all past queries'}</span>
@@ -184,7 +184,7 @@ export default function RagImpactPanel() {
 
         {histRunning && (
           <div className="w-full bg-[#1c1c1a] rounded-full h-2 overflow-hidden border border-[#2b2b27]">
-            <div className="bg-gradient-to-r from-[#d97757] to-emerald-400 h-2 rounded-full transition-all duration-300" style={{ width: `${pctDone}%` }} />
+            <div className="bg-gradient-to-r from-[#d97757] to-emerald-400 h-2 rounded-full transition-[width] duration-300" style={{ width: `${pctDone}%` }} />
           </div>
         )}
         {hist?.status.error && !histRunning && (

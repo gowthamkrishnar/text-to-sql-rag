@@ -117,7 +117,7 @@ export default function SecurityRestrictionCard({
                 <span className="text-[11px] text-[#686861]">Zero data mutation risk</span>
                 <button
                   onClick={() => onExecuteSafeAlternative(suggestedSafeSql)}
-                  className="flex items-center space-x-2 px-4 py-2 rounded-xl btn-terracotta text-xs font-semibold shadow-md hover:scale-[1.02] active:scale-[0.99] transition-all"
+                  className="flex items-center space-x-2 px-4 py-2 rounded-xl btn-terracotta text-xs font-semibold shadow-md hover:scale-[1.02] active:scale-[0.99] transition-[transform,background-color,box-shadow]"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   <span>Execute Safe SELECT Alternative</span>

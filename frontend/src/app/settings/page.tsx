@@ -135,7 +135,7 @@ export default function SchemaPage() {
     <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         
         {/* Page Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#2b2b27]">
@@ -160,10 +160,10 @@ export default function SchemaPage() {
           <button
             onClick={loadSchema}
             disabled={refreshing}
-            className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-[#242421] hover:bg-[#2e2e2a] border border-[#33332f] text-xs font-medium text-[#f3f3ee] transition-all hover:border-[#d97757]/50 disabled:opacity-50 self-start md:self-auto"
+            className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-[#242421] hover:bg-[#2e2e2a] border border-[#33332f] text-xs font-medium text-[#f3f3ee] transition-colors hover:border-[#d97757]/50 disabled:opacity-50 self-start md:self-auto"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#d97757] ${refreshing ? 'animate-spin' : ''}`} />
-            <span>{refreshing ? 'Synchronizing...' : 'Refresh Schema'}</span>
+            <span>{refreshing ? 'Synchronizing…' : 'Refresh Schema'}</span>
           </button>
         </div>
 
@@ -239,12 +239,17 @@ export default function SchemaPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search table or column..."
-              className="w-full pl-8 pr-3 py-1.5 bg-[#111110] border border-[#282824] rounded-lg text-xs text-[#f3f3ee] placeholder-[#686861] focus:outline-none focus:border-[#d97757] transition-colors"
+              name="schema-search"
+              aria-label="Search tables and columns"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Search table or column…"
+              className="w-full pl-8 pr-3 py-1.5 bg-[#111110] border border-[#282824] rounded-lg text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 transition-colors"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
                 className="absolute right-2.5 top-2 text-[10px] text-[#a1a19a] hover:text-[#f3f3ee]"
               >
                 ✕
@@ -257,7 +262,7 @@ export default function SchemaPage() {
         {loading ? (
           <div className="py-24 flex flex-col items-center justify-center text-[#686861] space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-[#d97757]" />
-            <p className="text-xs font-medium">Inspecting PostgreSQL schema metadata...</p>
+            <p className="text-xs font-medium">Inspecting PostgreSQL schema metadata…</p>
           </div>
         ) : filteredTables.length === 0 ? (
           <div className="claude-card p-12 text-center text-[#a1a19a] space-y-3">

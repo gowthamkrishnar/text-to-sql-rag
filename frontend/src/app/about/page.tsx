@@ -168,7 +168,7 @@ export default function AboutPage() {
     <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+      <main id="main" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
 
         {/* Hero Header */}
         <div className="text-center space-y-4 max-w-3xl mx-auto">
@@ -215,7 +215,7 @@ export default function AboutPage() {
             <div className="space-y-1">
               <span className="text-[11px] text-[#a1a19a] font-mono">Round-Trip Ping</span>
               <p className="text-sm font-bold text-[#f3f3ee] font-mono">
-                {pingLatency !== null ? `${pingLatency} ms` : 'Measuring...'}
+                {pingLatency !== null ? `${pingLatency} ms` : 'Measuring…'}
               </p>
             </div>
             <div className="space-y-1">

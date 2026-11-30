@@ -81,9 +81,12 @@ export default function ExportModal({ isOpen, onClose, columns, rows, sqlQuery }
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div 
-        className="w-full max-w-lg bg-[#1c1c1a] border border-[#2b2b27] rounded-2xl p-6 shadow-2xl relative animate-in zoom-in-95 duration-150 text-[#f3f3ee]"
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overscroll-contain animate-in fade-in duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-dialog-title"
+        className="w-full max-w-lg overscroll-contain bg-[#1c1c1a] border border-[#2b2b27] rounded-2xl p-6 shadow-2xl relative animate-in zoom-in-95 duration-150 text-[#f3f3ee]"
         onClick={(e) => e.stopPropagation()}
       >
         
@@ -103,7 +106,7 @@ export default function ExportModal({ isOpen, onClose, columns, rows, sqlQuery }
             <Download className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-[#f3f3ee]">Export Query Dataset</h3>
+            <h3 id="export-dialog-title" className="text-base font-bold text-[#f3f3ee]">Export Query Dataset</h3>
             <p className="text-xs text-[#a1a19a]">Select your desired export file format</p>
           </div>
         </div>
@@ -141,7 +144,7 @@ export default function ExportModal({ isOpen, onClose, columns, rows, sqlQuery }
                 key={fmt.id}
                 onClick={() => handleExport(fmt.id)}
                 disabled={!!downloadingFormat}
-                className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[#141413] hover:bg-[#242421] border border-[#282824] hover:border-[#3d3d37] text-left transition-all group disabled:opacity-50"
+                className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[#141413] hover:bg-[#242421] border border-[#282824] hover:border-[#3d3d37] text-left transition-colors group disabled:opacity-50"
               >
                 <div className="flex items-center space-x-3.5">
                   <div className={`p-2 rounded-lg bg-[#1c1c1a] border border-[#2b2b27] ${fmt.iconColor} group-hover:scale-105 transition-transform`}>

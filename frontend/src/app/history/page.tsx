@@ -28,7 +28,7 @@ export default function HistoryPage() {
     <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <main id="main" className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="flex items-center space-x-3 pb-4 border-b border-[#2b2b27]">
           <div className="p-2.5 rounded-xl bg-[#242421] border border-[#33332f] text-[#d97757]">
             <History className="w-5 h-5" />
@@ -40,7 +40,7 @@ export default function HistoryPage() {
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-[#686861] text-xs">Loading history log...</div>
+          <div className="py-12 text-center text-[#686861] text-xs">Loading history log…</div>
         ) : history.length === 0 ? (
           <div className="py-12 text-center text-[#686861] text-xs">No query history records found.</div>
         ) : (

@@ -92,7 +92,7 @@ export default function SqlEditor({ initialSql, explanation, onExecute, isLoadin
             onClick={() => onExecute(sql)}
             disabled={isLoading || !sql.trim() || !effectiveIsSafe}
             title={effectiveIsSafe ? "Execute SQL query" : "Cannot execute restricted/unsafe SQL"}
-            className={`flex items-center space-x-1.5 text-xs px-3.5 py-1.5 rounded-lg font-medium transition-all ${
+            className={`flex items-center space-x-1.5 text-xs px-3.5 py-1.5 rounded-lg font-medium transition-colors ${
               effectiveIsSafe 
                 ? 'bg-[#d97757] hover:bg-[#e28363] text-white shadow-sm'
                 : 'bg-[#242421] text-[#686861] border border-[#33332f] cursor-not-allowed opacity-60'
@@ -119,10 +119,15 @@ export default function SqlEditor({ initialSql, explanation, onExecute, isLoadin
         <textarea
           value={sql}
           onChange={(e) => setSql(e.target.value)}
+          name="sql"
+          aria-label="Generated SQL (editable)"
+          autoComplete="off"
+          spellCheck={false}
+          translate="no"
           rows={3}
           className={`w-full p-4 bg-transparent ${
             effectiveIsSafe ? 'text-[#86efac]' : 'text-rose-300'
-          } placeholder-[#686861] focus:outline-none focus:ring-1 focus:ring-[#d97757] resize-y leading-relaxed font-mono text-xs sm:text-sm`}
+          } placeholder-[#686861] outline-none focus-visible:ring-2 focus-visible:ring-[#d97757]/60 resize-y leading-relaxed font-mono text-xs sm:text-sm`}
         />
       </div>
 

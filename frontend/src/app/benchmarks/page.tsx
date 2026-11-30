@@ -67,8 +67,11 @@ function CaseRecordsTable({
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              placeholder="Filter records..."
-              className="bg-[#0d0d0c] border border-[#2b2b27] rounded-lg px-2.5 py-1 text-xs text-[#f3f3ee] placeholder-[#686861] focus:outline-none focus:border-[#d97757] w-36"
+              name="record-filter"
+              aria-label="Filter records"
+              autoComplete="off"
+              placeholder="Filter records…"
+              className="bg-[#0d0d0c] border border-[#2b2b27] rounded-lg px-2.5 py-1 text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 w-36"
             />
           )}
           <Link
@@ -275,7 +278,7 @@ export default function BenchmarksPage() {
     <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         
         {/* Header & Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[#2b2b27]">
@@ -314,7 +317,7 @@ export default function BenchmarksPage() {
             <button
               onClick={handleStartRun}
               disabled={isRunning}
-              className="px-4 py-2 rounded-lg bg-[#d97757] hover:bg-[#c26547] text-white text-xs font-semibold shadow-md shadow-[#d97757]/25 transition-all flex items-center space-x-2 disabled:opacity-60"
+              className="px-4 py-2 rounded-lg bg-[#d97757] hover:bg-[#c26547] text-white text-xs font-semibold shadow-md shadow-[#d97757]/25 transition-colors flex items-center space-x-2 disabled:opacity-60"
             >
               {isRunning ? (
                 <>
@@ -343,12 +346,12 @@ export default function BenchmarksPage() {
             </div>
             <div className="w-full bg-[#1c1c1a] rounded-full h-2 overflow-hidden">
               <div 
-                className="bg-gradient-to-r from-[#d97757] to-emerald-400 h-2 rounded-full transition-all duration-300"
+                className="bg-gradient-to-r from-[#d97757] to-emerald-400 h-2 rounded-full transition-[width] duration-300"
                 style={{ width: `${Math.round(((liveStatus?.current_index || 1) / (liveStatus?.total_cases || totalCases)) * 100)}%` }}
               />
             </div>
             <p className="text-[11px] text-[#a1a19a] font-mono truncate">
-              Evaluating: {liveStatus?.current_prompt || 'Generating SQL with Google Gemini AI...'}
+              Evaluating: {liveStatus?.current_prompt || 'Generating SQL with Google Gemini AI…'}
             </p>
           </div>
         )}
@@ -357,7 +360,7 @@ export default function BenchmarksPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           
           {/* Execution Accuracy */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-emerald-500/40 transition-all">
+          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-emerald-500/40 transition-colors">
             <div className="flex items-center justify-between text-[#a1a19a] mb-2">
               <div className="flex items-center space-x-2">
                 <Target className="w-4 h-4 text-emerald-400" />
@@ -385,7 +388,7 @@ export default function BenchmarksPage() {
           </div>
 
           {/* Generation Success */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-blue-500/40 transition-all">
+          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-blue-500/40 transition-colors">
             <div className="flex items-center justify-between text-[#a1a19a] mb-2">
               <div className="flex items-center space-x-2">
                 <BrainCircuit className="w-4 h-4 text-blue-400" />
@@ -411,7 +414,7 @@ export default function BenchmarksPage() {
           </div>
 
           {/* Exact Clause Match */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-purple-500/40 transition-all">
+          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-purple-500/40 transition-colors">
             <div className="flex items-center justify-between text-[#a1a19a] mb-2">
               <div className="flex items-center space-x-2">
                 <Database className="w-4 h-4 text-purple-400" />
@@ -439,7 +442,7 @@ export default function BenchmarksPage() {
           </div>
 
           {/* Average Latency */}
-          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-amber-500/40 transition-all">
+          <div className="claude-card p-5 border border-[#2b2b27] bg-[#1c1c1a] relative overflow-hidden group hover:border-amber-500/40 transition-colors">
             <div className="flex items-center justify-between text-[#a1a19a] mb-2">
               <div className="flex items-center space-x-2">
                 <Clock className="w-4 h-4 text-amber-400" />
@@ -478,7 +481,7 @@ export default function BenchmarksPage() {
               <button
                 key={dom}
                 onClick={() => setSelectedDomain(dom)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center space-x-1.5 ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center space-x-1.5 ${
                   selectedDomain === dom 
                     ? 'bg-[#d97757] text-white shadow-sm' 
                     : 'text-[#a1a19a] hover:text-[#f3f3ee] hover:bg-[#252522]'
@@ -500,8 +503,9 @@ export default function BenchmarksPage() {
             {/* Status Selector */}
             <select
               value={selectedStatus}
+              aria-label="Filter by status"
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="bg-[#141413] border border-[#2b2b27] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f3ee] focus:outline-none focus:border-[#d97757]"
+              className="bg-[#141413] border border-[#2b2b27] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f3ee] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40"
             >
               <option value="All">All Statuses</option>
               <option value="Passed">Passed (EA✓)</option>
@@ -511,8 +515,9 @@ export default function BenchmarksPage() {
             {/* Difficulty Selector */}
             <select
               value={selectedDiff}
+              aria-label="Filter by difficulty"
               onChange={(e) => setSelectedDiff(e.target.value)}
-              className="bg-[#141413] border border-[#2b2b27] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f3ee] focus:outline-none focus:border-[#d97757]"
+              className="bg-[#141413] border border-[#2b2b27] rounded-lg px-2.5 py-1.5 text-xs text-[#f3f3ee] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40"
             >
               <option value="All">All Difficulties</option>
               <option value="easy">Easy</option>
@@ -527,8 +532,11 @@ export default function BenchmarksPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search prompt, SQL, or records..."
-                className="w-full bg-[#141413] border border-[#2b2b27] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#f3f3ee] placeholder-[#686861] focus:outline-none focus:border-[#d97757]"
+                name="benchmark-search"
+                aria-label="Search prompts, SQL and records"
+                autoComplete="off"
+                placeholder="Search prompt, SQL, or records…"
+                className="w-full bg-[#141413] border border-[#2b2b27] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40"
               />
             </div>
           </div>

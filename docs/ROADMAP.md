@@ -14,13 +14,13 @@ Rules for every item:
 
 | # | Item | Effort |
 |---|---|---|
-| 0.1 | Fix the table-retrieval dip | S |
+| 0.1 | Fix the table-retrieval dip (descriptions done; re-run `check_schema_rag.sh`) | S |
 | 0.2 | Explain the 83.3% dashboard run | S |
-| 0.3 | SQL self-correction retry | S |
-| 5 | Safe execution (read-only role, timeout, LIMIT, EXPLAIN) | S–M |
-| 6a | Confidence badge + thumbs up/down | S–M |
+| 0.3 | SQL self-correction retry (done; measure with `rag_ablation.py --repair`) | S |
+| 5 | Safe execution (done except the EXPLAIN cost check) | S–M |
+| 6a | Confidence badge + thumbs up/down (done) | S–M |
 | 2a | Business glossary (JSON version) | M |
-| 10a | GitHub Actions CI | S |
+| 10a | GitHub Actions CI (done; lint is advisory until the `any` types are fixed) | S |
 
 Then: re-run the benchmarks, update the paper, and record the demo video.
 
@@ -126,7 +126,7 @@ Store the terms in Postgres, add an admin page to edit them, and re-embed on sav
 ## 6. Human review and feedback loop
 ### 6a. Confidence badge + thumbs (S–M), in Phase 0
 - **Confidence:** compute from the top table score, the top example score and whether a repair was needed.
-  High = top table ≥ 0.75 and top example ≥ 0.80; otherwise Medium or Low. Return `confidence` in `/api/query`.
+  High = top table ≥ 0.65 and top example ≥ 0.80 (calibrated on Gemini scores); otherwise Medium or Low. Return `confidence` in `/api/query`.
   Show a coloured badge; for Low, add "Please check this SQL".
 - **Feedback:** table `feedback(id, history_id, rating, corrected_sql, created_at)` and `POST /api/feedback`.
   Thumbs up/down under each result.

@@ -4,12 +4,14 @@ from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import logging
+import re
 
 from app.services.ai_service import ai_service
 from app.services.executor_service import executor_service
 from app.services.export_service import export_service
 from app.services.benchmark_service import benchmark_service
 from app.services.rag_eval_service import rag_eval_service
+from app.services.confidence import assess_confidence
 from app.services.sql_validator import sanitize_and_validate_sql, SQLValidationError
 from app.db.session import inspect_db_schema, engine
 from app.core.config import settings
@@ -23,14 +25,15 @@ router = APIRouter()
 # Helper: Persistent history via PostgreSQL query_history table
 # ---------------------------------------------------------------------------
 
-def _db_insert_history(prompt: str, sql_query: str, row_count: int, execution_time_ms: float, status: str) -> None:
-    """Inserts a history entry into the query_history table. Silently ignores errors."""
+def _db_insert_history(prompt: str, sql_query: str, row_count: int, execution_time_ms: float,
+                       status: str) -> Optional[int]:
+    """Inserts a history entry into the query_history table and returns its id. Silently ignores errors."""
     try:
         with engine.connect() as conn:
-            conn.execute(
+            result = conn.execute(
                 text(
                     "INSERT INTO query_history (prompt, sql_query, row_count, execution_time_ms, status) "
-                    "VALUES (:prompt, :sql_query, :row_count, :execution_time_ms, :status)"
+                    "VALUES (:prompt, :sql_query, :row_count, :execution_time_ms, :status) RETURNING id"
                 ),
                 {
                     "prompt": prompt,
@@ -40,9 +43,53 @@ def _db_insert_history(prompt: str, sql_query: str, row_count: int, execution_ti
                     "status": status,
                 }
             )
+            new_id = result.scalar()
             conn.commit()
+            return int(new_id) if new_id is not None else None
     except Exception as e:
         logger.warning(f"Could not persist query history to DB: {e}")
+        return None
+
+
+FEEDBACK_TABLE_SQL = {
+    "postgresql": (
+        "CREATE TABLE IF NOT EXISTS query_feedback ("
+        "id SERIAL PRIMARY KEY, history_id INT, prompt TEXT NOT NULL, sql_query TEXT NOT NULL, "
+        "rating SMALLINT NOT NULL, comment TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    ),
+    "default": (
+        "CREATE TABLE IF NOT EXISTS query_feedback ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, history_id INTEGER, prompt TEXT NOT NULL, sql_query TEXT NOT NULL, "
+        "rating INTEGER NOT NULL, comment TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    ),
+}
+
+
+def _ensure_feedback_table(conn) -> None:
+    """Creates query_feedback on databases made before it existed (new ones get it from init.sql)."""
+    dialect = conn.engine.dialect.name
+    conn.execute(text(FEEDBACK_TABLE_SQL.get(dialect, FEEDBACK_TABLE_SQL["default"])))
+    role = settings.POSTGRES_READER_USER
+    if dialect == "postgresql" and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", role or ""):
+        # The read-only query role must not see feedback, like query_history (skipped if the role is missing)
+        if conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :role"), {"role": role}).first():
+            conn.execute(text(f'REVOKE SELECT ON query_feedback FROM "{role}"'))
+
+
+def _db_insert_feedback(history_id: Optional[int], prompt: str, sql_query: str, rating: int,
+                        comment: Optional[str]) -> int:
+    with engine.connect() as conn:
+        _ensure_feedback_table(conn)
+        result = conn.execute(
+            text(
+                "INSERT INTO query_feedback (history_id, prompt, sql_query, rating, comment) "
+                "VALUES (:history_id, :prompt, :sql_query, :rating, :comment) RETURNING id"
+            ),
+            {"history_id": history_id, "prompt": prompt, "sql_query": sql_query, "rating": rating, "comment": comment},
+        )
+        new_id = result.scalar()
+        conn.commit()
+        return int(new_id)
 
 
 def _db_fetch_history() -> List[Dict[str, Any]]:
@@ -86,9 +133,10 @@ class RagOptions(BaseModel):
     use_example_rag: Optional[bool] = None   # True = retrieve few-shot examples, False = built-in examples
     static_examples: Optional[bool] = None   # force the hand-written prompt block on/off
     rag_holdout: Optional[bool] = None       # exclude identical questions from retrieved examples (fair evaluation)
+    sql_repair: Optional[bool] = None        # retry once with the database error if the SQL fails (default: SQL_REPAIR_ENABLED)
 
     def rag_dict(self) -> Dict[str, Any]:
-        return {k: v for k, v in self.model_dump().items() if v is not None}
+        return {k: v for k, v in self.model_dump().items() if v is not None and k != "sql_repair"}
 
 
 class GenerateSQLRequest(RagOptions):
@@ -99,6 +147,13 @@ class ExecuteQueryRequest(BaseModel):
 
 class ProcessQueryRequest(RagOptions):
     prompt: str = Field(..., example="List top 5 products by revenue.")
+
+class FeedbackRequest(BaseModel):
+    history_id: Optional[int] = None
+    prompt: str
+    sql_query: str
+    rating: int = Field(..., description="1 = thumbs up, -1 = thumbs down")
+    comment: Optional[str] = Field(None, max_length=1000)
 
 class ExportRequest(BaseModel):
     columns: List[str]
@@ -141,7 +196,9 @@ def get_database_schema():
 def generate_sql(request: GenerateSQLRequest):
     """Converts natural language input into valid SQL or returns security violation."""
     try:
-        return ai_service.generate_sql(request.prompt, request.rag_dict())
+        result = ai_service.generate_sql(request.prompt, request.rag_dict())
+        result.pop("_prompt", None)
+        return result
     except HTTPException:
         raise
     except Exception as e:
@@ -168,6 +225,8 @@ def process_full_query(request: ProcessQueryRequest):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+    llm_prompt = ai_res.pop("_prompt", None)
 
     # 2. Check if the query requested a destructive / prohibited operation
     if ai_res.get("blocked"):
@@ -209,11 +268,15 @@ def process_full_query(request: ProcessQueryRequest):
     explanation = ai_res["explanation"]
 
     exec_result = executor_service.execute_query(generated_sql)
+    repair = _repair_failed_sql(request, llm_prompt, generated_sql, exec_result)
+    if repair["repaired"]:
+        generated_sql, exec_result = repair["sql"], repair["execution"]
+        explanation = f"{explanation}\n\n(The first query failed and was corrected automatically.)"
 
     is_exec_blocked = exec_result.get("blocked", False)
 
     # 4. Persist to DB history
-    _db_insert_history(
+    history_id = _db_insert_history(
         prompt=request.prompt,
         sql_query=exec_result.get("sql_query", generated_sql),
         row_count=exec_result.get("row_count", 0),
@@ -233,8 +296,58 @@ def process_full_query(request: ProcessQueryRequest):
         "explanation": explanation,
         "security_message": exec_result.get("error") if is_exec_blocked else None,
         "rag": ai_res.get("rag"),
+        "repair": {k: v for k, v in repair.items() if k not in ("sql", "execution")},
+        "confidence": None if is_exec_blocked else assess_confidence(ai_res.get("rag"), repair["repaired"]),
+        "history_id": history_id,
         "execution": exec_result
     }
+
+
+def _repair_failed_sql(request: ProcessQueryRequest, llm_prompt: Optional[str], sql: str,
+                       exec_result: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    If the SQL failed in the database (not blocked by the validator), give the model the error and run
+    its corrected query, up to SQL_REPAIR_MAX_RETRIES times. Any problem keeps the original result.
+    """
+    info: Dict[str, Any] = {"attempted": False, "repaired": False, "attempts": 0,
+                            "original_sql": None, "original_error": None}
+    enabled = settings.SQL_REPAIR_ENABLED if request.sql_repair is None else request.sql_repair
+    if not enabled or not llm_prompt or exec_result.get("success") or exec_result.get("blocked"):
+        return info
+
+    info.update(attempted=True, original_sql=sql, original_error=exec_result.get("error"))
+    failed_sql, error = sql, exec_result.get("error") or ""
+    for _ in range(max(0, settings.SQL_REPAIR_MAX_RETRIES)):
+        info["attempts"] += 1
+        try:
+            new_sql = ai_service.repair_sql(llm_prompt, failed_sql, error)
+        except Exception as exc:
+            logger.warning("SQL repair failed: %s", exc)
+            new_sql = None
+        if not new_sql or new_sql.strip() == failed_sql.strip():
+            break
+        new_result = executor_service.execute_query(new_sql)
+        if new_result.get("success"):
+            info.update(repaired=True, sql=new_sql, execution=new_result)
+            break
+        if new_result.get("blocked"):
+            break
+        failed_sql, error = new_sql, new_result.get("error") or ""
+    return info
+
+
+@router.post("/feedback")
+def submit_feedback(request: FeedbackRequest):
+    """Stores a thumbs up (1) or thumbs down (-1) for a generated query."""
+    if request.rating not in (1, -1):
+        raise HTTPException(status_code=400, detail="rating must be 1 (thumbs up) or -1 (thumbs down)")
+    try:
+        feedback_id = _db_insert_feedback(request.history_id, request.prompt, request.sql_query,
+                                          request.rating, request.comment)
+    except Exception as e:
+        logger.warning(f"Could not store feedback: {e}")
+        raise HTTPException(status_code=503, detail="Feedback could not be saved; the database is not reachable.")
+    return {"saved": True, "id": feedback_id}
 
 
 @router.get("/history")

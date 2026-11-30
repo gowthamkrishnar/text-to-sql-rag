@@ -502,3 +502,26 @@ def test_spider_eval_sqlite_runner_is_read_only():
         assert rows is None and err
         rows, err = ev.run_sqlite(path, "SELECT * FROM missing_table")
         assert rows is None and "OperationalError" in err
+
+
+def test_salary_question_retrieves_company_departments_not_university_ones():
+    """CORP_008 regression: "department" matched the university table. The descriptions now separate them
+    (checked here with the lexical fake embedder; the real effect needs scripts/check_schema_rag.sh)."""
+    import json as _json
+    with open(os.path.join(BACKEND, "app", "data", "schema_descriptions.json")) as f:
+        descriptions = _json.load(f)
+    schema = {
+        "departments": _table(["department_id", "department_name", "building", "budget"], ["department_id"]),
+        "instructors": _table(["instructor_id", "name", "department_id", "salary"], ["instructor_id"],
+                              [_fk("department_id", "departments", "department_id")]),
+        "corp_departments": _table(["dept_id", "dept_name", "location"], ["dept_id"]),
+        "employees": _table(["emp_id", "emp_name", "job_title", "dept_id", "salary"], ["emp_id"],
+                            [_fk("dept_id", "corp_departments", "dept_id")]),
+        "products": _table(["product_id", "product_name", "unit_price"], ["product_id"]),
+    }
+    rt = runtime(schema_top_k=1, descriptions=descriptions)
+    ctx = rt.prepare("Total salary expenditure per department", schema,
+                     use_schema_rag=True, use_example_rag=False)
+    assert ctx.meta["schema"]["retrieved"][0]["table"] in {"corp_departments", "employees"}
+    assert "corp_departments" in ctx.meta["schema"]["tables"]
+    assert "departments" not in ctx.meta["schema"]["tables"]

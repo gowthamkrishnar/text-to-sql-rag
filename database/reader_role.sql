@@ -18,3 +18,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO text2sql_rea
 
 -- Other users' past questions are not part of the queryable data
 REVOKE SELECT ON query_history FROM text2sql_reader;
+-- Older databases may not have query_feedback yet; the backend creates it and revokes access itself
+DO $$
+BEGIN
+    IF to_regclass('public.query_feedback') IS NOT NULL THEN
+        REVOKE SELECT ON query_feedback FROM text2sql_reader;
+    END IF;
+END
+$$;

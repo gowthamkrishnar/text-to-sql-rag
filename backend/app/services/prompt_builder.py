@@ -122,3 +122,15 @@ def build_sql_prompt(question: str, schema_text: str, examples_text: Optional[st
     parts.append(RESPONSE_FORMAT)
     system_instruction = "".join(parts)
     return f"{system_instruction}\n\nUser Question: {question.strip()}"
+
+
+def build_repair_prompt(original_prompt: str, failed_sql: str, error: str) -> str:
+    """The original prompt plus the failed query and the database error, asking for a corrected query."""
+    error = (error or "").strip()[:800]
+    return (
+        f"{original_prompt}\n\n"
+        "The previous SQL for this question failed when it was run on the database.\n"
+        f"Previous SQL:\n```sql\n{failed_sql.strip()}\n```\n"
+        f"Database error: {error}\n"
+        "Return a corrected read-only query that answers the question, in the same format as before."
+    )

@@ -6,7 +6,7 @@ from typing import Tuple, Dict, Any, Optional
 from app.db.session import format_schema_for_prompt, get_prompt_schema
 from app.core.config import settings
 from app.services.llm_client import call_gemini, LLMError, DEFAULT_MODELS
-from app.services.prompt_builder import build_sql_prompt
+from app.services.prompt_builder import build_repair_prompt, build_sql_prompt
 from app.services.rag_service import RagContext, get_runtime
 
 logger = logging.getLogger(__name__)
@@ -120,8 +120,7 @@ class TextToSQLAIService:
         text_out = llm.text
 
         # 1. Check for any SQL block in Gemini output
-        sql_match = re.search(r"```sql\s*(.*?);?\s*```", text_out, re.IGNORECASE | re.DOTALL)
-        raw_sql = sql_match.group(1).strip() if sql_match else ""
+        raw_sql = self._sql_block(text_out)
 
         # 2. Extract explanation
         explanation_match = re.search(r"EXPLANATION:\s*(.*)", text_out, re.IGNORECASE | re.DOTALL)
@@ -170,17 +169,9 @@ class TextToSQLAIService:
             }
 
         # If clean, ensure it's a valid SELECT query
-        if not raw_sql:
-            # Fallback regex
-            select_match = re.search(r"(SELECT.*?;)", text_out, re.IGNORECASE | re.DOTALL)
-            if select_match:
-                raw_sql = select_match.group(1).strip()
-
+        raw_sql = self._finish_sql(raw_sql, text_out)
         if not raw_sql:
             raise RuntimeError(f"Google Gemini generated output but no valid SQL SELECT query was found. Raw response: {text_out}")
-
-        if not raw_sql.endswith(";"):
-            raw_sql += ";"
 
         return {
             "is_safe": True,
@@ -192,7 +183,39 @@ class TextToSQLAIService:
             "suggested_safe_sql": None,
             "explanation": explanation,
             "security_message": None,
-            "rag": ctx.meta
+            "rag": ctx.meta,
+            "_prompt": full_prompt,  # kept for a repair retry; endpoints remove it from the response
         }
+
+    @staticmethod
+    def _sql_block(text_out: str) -> str:
+        match = re.search(r"```sql\s*(.*?);?\s*```", text_out, re.IGNORECASE | re.DOTALL)
+        return match.group(1).strip() if match else ""
+
+    @staticmethod
+    def _finish_sql(raw_sql: str, text_out: str) -> str:
+        """Falls back to a bare SELECT in the text and makes sure the query ends with ';' ("" if none)."""
+        if not raw_sql:
+            select_match = re.search(r"(SELECT.*?;)", text_out, re.IGNORECASE | re.DOTALL)
+            raw_sql = select_match.group(1).strip() if select_match else ""
+        if raw_sql and not raw_sql.endswith(";"):
+            raw_sql += ";"
+        return raw_sql
+
+    def repair_sql(self, original_prompt: str, failed_sql: str, error: str) -> Optional[str]:
+        """
+        Asks the model once to fix SQL that failed in the database. Returns the new SQL, or None if the
+        model call failed or gave no query (the caller then keeps the original error).
+        """
+        gemini_key = settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", "")
+        if not gemini_key or not original_prompt:
+            return None
+        try:
+            llm = call_gemini(build_repair_prompt(original_prompt, failed_sql, error), gemini_key, DEFAULT_MODELS)
+        except LLMError as exc:
+            logger.warning("SQL repair skipped: %s", exc.detail)
+            return None
+        sql = self._finish_sql(self._sql_block(llm.text), llm.text)
+        return sql or None
 
 ai_service = TextToSQLAIService()

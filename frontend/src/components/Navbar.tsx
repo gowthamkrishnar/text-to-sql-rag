@@ -37,7 +37,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-[#141413]/90 backdrop-blur-md border-b border-[#2b2b27] px-4 lg:px-8 py-3">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-y-3">
         
         {/* Brand Logo - Claude Terracotta Mark */}
         <Link href="/" className="flex items-center space-x-3 group">
@@ -56,13 +56,13 @@ export default function Navbar() {
                 Gemini AI
               </span>
             </div>
-            <p className="text-[11px] text-[#a1a19a]">PostgreSQL • Google Gemini 3.6 Flash</p>
+            <p className="hidden sm:block text-[11px] text-[#a1a19a]">PostgreSQL • Google Gemini 3.6 Flash</p>
           </div>
         </Link>
 
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center space-x-1 bg-[#1c1c1a] p-1 rounded-xl border border-[#2b2b27]">
+        <nav aria-label="Main" className="order-last w-full justify-between md:order-none md:w-auto md:justify-start flex items-center space-x-1 bg-[#1c1c1a] p-1 rounded-xl border border-[#2b2b27]">
           {navLinks.map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;
@@ -70,14 +70,15 @@ export default function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   isActive
                     ? 'bg-[#282824] text-[#f4a284] border border-[#3d3d37] shadow-sm'
                     : 'text-[#a1a19a] hover:text-[#f3f3ee] hover:bg-[#242421]'
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#d97757]' : ''}`} />
-                <span>{link.name}</span>
+                <span className="sr-only md:not-sr-only">{link.name}</span>
               </Link>
             );
           })}
@@ -92,7 +93,7 @@ export default function Navbar() {
 
           <div className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-[#1c1c1a] border border-[#2b2b27] text-xs">
             <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
-            <span className={isOnline ? 'text-emerald-400 font-medium text-[11px]' : 'text-rose-400 font-medium text-[11px]'}>
+            <span className={isOnline ? 'whitespace-nowrap text-emerald-400 font-medium text-[11px]' : 'text-rose-400 font-medium text-[11px]'}>
               {isOnline ? 'PostgreSQL Active' : 'Offline'}
             </span>
           </div>

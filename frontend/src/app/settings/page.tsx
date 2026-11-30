@@ -2,10 +2,8 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import Navbar from '@/components/Navbar';
-import { 
-  Database, Table, Columns, Key, Loader2, Search, RefreshCw, 
-  ExternalLink, Sparkles, Check, Copy, Layers, ShieldCheck, ArrowRight
-} from 'lucide-react';
+import SiteFooter from '@/components/SiteFooter';
+import { Search, RefreshCw, Check, Copy, X } from 'lucide-react';
 import { fetchDatabaseSchema } from '@/services/api';
 import RagStatusCard from '@/components/RagStatusCard';
 import Link from 'next/link';
@@ -16,18 +14,18 @@ interface TableDetails {
   foreign_keys: string[];
 }
 
-const DOMAIN_MAP: Record<string, { label: string; badgeClass: string; domain: 'academic' | 'ecommerce' | 'corporate' }> = {
-  departments: { label: 'Academic', badgeClass: 'badge-terracotta', domain: 'academic' },
-  instructors: { label: 'Academic', badgeClass: 'badge-terracotta', domain: 'academic' },
-  students: { label: 'Academic', badgeClass: 'badge-terracotta', domain: 'academic' },
-  courses: { label: 'Academic', badgeClass: 'badge-terracotta', domain: 'academic' },
-  enrollments: { label: 'Academic', badgeClass: 'badge-terracotta', domain: 'academic' },
-  customers: { label: 'E-Commerce', badgeClass: 'badge-blue', domain: 'ecommerce' },
-  orders: { label: 'E-Commerce', badgeClass: 'badge-blue', domain: 'ecommerce' },
-  products: { label: 'E-Commerce', badgeClass: 'badge-blue', domain: 'ecommerce' },
-  order_items: { label: 'E-Commerce', badgeClass: 'badge-blue', domain: 'ecommerce' },
-  corp_departments: { label: 'Corporate', badgeClass: 'badge-purple', domain: 'corporate' },
-  employees: { label: 'Corporate', badgeClass: 'badge-purple', domain: 'corporate' },
+const DOMAIN_MAP: Record<string, { label: string; domain: 'academic' | 'ecommerce' | 'corporate' }> = {
+  departments: { label: 'Academic', domain: 'academic' },
+  instructors: { label: 'Academic', domain: 'academic' },
+  students: { label: 'Academic', domain: 'academic' },
+  courses: { label: 'Academic', domain: 'academic' },
+  enrollments: { label: 'Academic', domain: 'academic' },
+  customers: { label: 'E-Commerce', domain: 'ecommerce' },
+  orders: { label: 'E-Commerce', domain: 'ecommerce' },
+  products: { label: 'E-Commerce', domain: 'ecommerce' },
+  order_items: { label: 'E-Commerce', domain: 'ecommerce' },
+  corp_departments: { label: 'Corporate', domain: 'corporate' },
+  employees: { label: 'Corporate', domain: 'corporate' },
 };
 
 function parseColumn(colStr: string) {
@@ -35,23 +33,6 @@ function parseColumn(colStr: string) {
   const name = parts[0] || '';
   const type = parts.slice(1).join(' ') || 'VARCHAR';
   return { name, type };
-}
-
-function getTypeBadge(type: string) {
-  const upper = type.toUpperCase();
-  if (upper.includes('INT') || upper.includes('SERIAL')) {
-    return { label: type, style: 'badge-green text-[#86efac]' };
-  }
-  if (upper.includes('CHAR') || upper.includes('TEXT')) {
-    return { label: type, style: 'badge-amber text-[#fde047]' };
-  }
-  if (upper.includes('NUMERIC') || upper.includes('DECIMAL') || upper.includes('FLOAT') || upper.includes('REAL')) {
-    return { label: type, style: 'badge-blue text-[#93c5fd]' };
-  }
-  if (upper.includes('DATE') || upper.includes('TIME')) {
-    return { label: type, style: 'badge-purple text-[#d8b4fe]' };
-  }
-  return { label: type, style: 'badge-neutral text-[#a1a19a]' };
 }
 
 function parseForeignKey(fkStr: string) {
@@ -131,110 +112,69 @@ export default function SchemaPage() {
     });
   }, [schema, selectedDomain, searchQuery]);
 
+  const DOMAIN_TABS = [
+    { id: 'all' as const, label: 'All tables', count: stats.tableCount },
+    { id: 'academic' as const, label: 'Academic', count: 5 },
+    { id: 'ecommerce' as const, label: 'E-Commerce', count: 4 },
+    { id: 'corporate' as const, label: 'Corporate', count: 2 },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#141413] text-[#f3f3ee] flex flex-col font-sans">
+    <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        
-        {/* Page Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#2b2b27]">
-          <div className="flex items-center space-x-3">
-            <div className="p-3 rounded-xl bg-[#242421] border border-[#33332f] text-[#d97757]">
-              <Database className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h1 className="text-2xl font-bold text-[#f3f3ee] tracking-tight">Database Schema Explorer</h1>
-                <span className="text-[11px] px-2 py-0.5 rounded-full badge-terracotta font-mono">
-                  PostgreSQL 16
-                </span>
-              </div>
-              <p className="text-xs text-[#a1a19a] mt-0.5">
-                Live reflection of tables, data types, and relational foreign keys fed into the Gemini AI system prompt.
-              </p>
-            </div>
+      <main id="main" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Screen head with the schema's own figures */}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 pb-6 border-b border-rule">
+          <div className="max-w-[60ch]">
+            <h1 className="text-2xl sm:text-3xl text-ink">Database Schema Explorer</h1>
+            <p className="text-lg text-ink-2 mt-2">
+              Live reflection of tables, data types, and relational foreign keys fed into the Gemini AI system prompt.
+            </p>
           </div>
-
-          {/* Refresh Action */}
-          <button
-            onClick={loadSchema}
-            disabled={refreshing}
-            className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-[#242421] hover:bg-[#2e2e2a] border border-[#33332f] text-xs font-medium text-[#f3f3ee] transition-colors hover:border-[#d97757]/50 disabled:opacity-50 self-start md:self-auto"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#d97757] ${refreshing ? 'animate-spin' : ''}`} />
-            <span>{refreshing ? 'Synchronizing…' : 'Refresh Schema'}</span>
-          </button>
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+            <dl className="flex items-end gap-6">
+              <div>
+                <dt className="text-sm text-muted">Tables</dt>
+                <dd className="reading text-3xl text-cool">{stats.tableCount}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">Columns</dt>
+                <dd className="reading text-3xl text-cool">{stats.colCount}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">Foreign keys</dt>
+                <dd className="reading text-3xl text-cool">{stats.fkCount}</dd>
+              </div>
+            </dl>
+            <button onClick={loadSchema} disabled={refreshing} className="btn">
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'spin' : ''}`} aria-hidden="true" />
+              <span>{refreshing ? 'Refreshing…' : 'Refresh Schema'}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Retrieval (RAG) status */}
         <RagStatusCard />
 
-        {/* Stats Metric Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="claude-card p-4 space-y-1">
-            <span className="text-[11px] uppercase tracking-wider text-[#a1a19a] font-mono">Total Tables</span>
-            <div className="flex items-baseline space-x-2">
-              <span className="text-2xl font-bold text-[#f3f3ee] font-mono">{stats.tableCount}</span>
-              <span className="text-xs text-[#a1a19a]">relational entities</span>
-            </div>
-          </div>
-
-          <div className="claude-card p-4 space-y-1">
-            <span className="text-[11px] uppercase tracking-wider text-[#a1a19a] font-mono">Total Columns</span>
-            <div className="flex items-baseline space-x-2">
-              <span className="text-2xl font-bold text-[#f4a284] font-mono">{stats.colCount}</span>
-              <span className="text-xs text-[#a1a19a]">schema attributes</span>
-            </div>
-          </div>
-
-          <div className="claude-card p-4 space-y-1">
-            <span className="text-[11px] uppercase tracking-wider text-[#a1a19a] font-mono">Foreign Keys</span>
-            <div className="flex items-baseline space-x-2">
-              <span className="text-2xl font-bold text-[#86efac] font-mono">{stats.fkCount}</span>
-              <span className="text-xs text-[#a1a19a]">relational joins</span>
-            </div>
-          </div>
-
-          <div className="claude-card p-4 space-y-1">
-            <span className="text-[11px] uppercase tracking-wider text-[#a1a19a] font-mono">Engine Status</span>
-            <div className="flex items-center space-x-2 pt-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-sm font-semibold text-emerald-400 font-mono">Connected</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Controls Bar: Search & Domain Filters */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#1c1c1a] p-2.5 rounded-xl border border-[#2b2b27]">
-          {/* Domain Tabs */}
-          <div className="flex items-center space-x-1 overflow-x-auto pb-1 sm:pb-0">
-            {[
-              { id: 'all' as const, label: 'All Tables', count: stats.tableCount },
-              { id: 'academic' as const, label: 'Academic', count: 5 },
-              { id: 'ecommerce' as const, label: 'E-Commerce', count: 4 },
-              { id: 'corporate' as const, label: 'Corporate', count: 2 },
-            ].map((tab) => (
+        {/* Filters */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div role="group" aria-label="Domain" className="inline-flex flex-wrap gap-1 p-0.5 rounded-[var(--radius-control)] border border-rule bg-paper-3 self-start">
+            {DOMAIN_TABS.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setSelectedDomain(tab.id)}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                  selectedDomain === tab.id
-                    ? 'bg-[#282824] text-[#f4a284] border border-[#3d3d37] shadow-sm'
-                    : 'text-[#a1a19a] hover:text-[#f3f3ee] hover:bg-[#242421]'
+                aria-pressed={selectedDomain === tab.id}
+                className={`min-h-8 px-3 rounded-[calc(var(--radius-control)-2px)] text-sm font-medium whitespace-nowrap transition-colors duration-[var(--dur-short)] border ${
+                  selectedDomain === tab.id ? 'bg-paper-2 text-ink border-rule-2' : 'text-muted hover:text-ink border-transparent'
                 }`}
               >
-                <span>{tab.label}</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[#141413] text-[#a1a19a]">
-                  {tab.count}
-                </span>
+                {tab.label} <span className="measured text-muted ml-1">{tab.count}</span>
               </button>
             ))}
           </div>
 
-          {/* Search Box */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-[#686861] absolute left-3 top-2.5" />
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={searchQuery}
@@ -244,181 +184,125 @@ export default function SchemaPage() {
               autoComplete="off"
               spellCheck={false}
               placeholder="Search table or column…"
-              className="w-full pl-8 pr-3 py-1.5 bg-[#111110] border border-[#282824] rounded-lg text-xs text-[#f3f3ee] placeholder-[#686861] outline-none focus-visible:border-[#d97757] focus-visible:ring-2 focus-visible:ring-[#d97757]/40 transition-colors"
+              className="field pl-8 pr-9"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-2 text-[10px] text-[#a1a19a] hover:text-[#f3f3ee]"
+                className="absolute right-1 top-1/2 -translate-y-1/2 btn btn--quiet btn--sm !min-h-7 !px-2"
               >
-                ✕
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
 
-        {/* Loading State */}
         {loading ? (
-          <div className="py-24 flex flex-col items-center justify-center text-[#686861] space-y-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#d97757]" />
-            <p className="text-xs font-medium">Inspecting PostgreSQL schema metadata…</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-label="Loading schema…">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="panel px-4 py-4 space-y-3">
+                <div className="skeleton h-5 w-1/3" />
+                <div className="skeleton h-3.5 w-full" />
+                <div className="skeleton h-3.5 w-full" />
+                <div className="skeleton h-3.5 w-2/3" />
+              </div>
+            ))}
           </div>
         ) : filteredTables.length === 0 ? (
-          <div className="claude-card p-12 text-center text-[#a1a19a] space-y-3">
-            <Database className="w-8 h-8 text-[#686861] mx-auto" />
-            <h3 className="text-sm font-semibold text-[#f3f3ee]">No matching tables found</h3>
-            <p className="text-xs text-[#a1a19a]">
+          <div className="panel px-5 py-8 max-w-xl">
+            <h2 className="text-lg text-ink">No matching tables found</h2>
+            <p className="text-sm text-muted mt-1">
               No tables or columns match &quot;{searchQuery}&quot; under the selected domain filter.
             </p>
-            <button
-              onClick={() => { setSearchQuery(''); setSelectedDomain('all'); }}
-              className="mt-2 text-xs text-[#d97757] hover:underline"
-            >
-              Reset filters
+            <button onClick={() => { setSearchQuery(''); setSelectedDomain('all'); }} className="btn mt-4">
+              Reset Filters
             </button>
           </div>
         ) : (
-          /* Table Grid */
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredTables.map(([tableName, details]) => {
-              const domainInfo = DOMAIN_MAP[tableName] || { label: 'General', badgeClass: 'badge-neutral', domain: 'academic' };
+              const domainInfo = DOMAIN_MAP[tableName] || { label: 'General', domain: 'academic' };
               const isCopied = copiedTable === tableName;
+              const fks = details.foreign_keys || [];
 
               return (
-                <div
-                  key={tableName}
-                  className="claude-card p-5 space-y-4 flex flex-col justify-between"
-                >
-                  <div className="space-y-4">
-                    {/* Table Card Header */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="flex items-center space-x-2">
-                          <Table className="w-4 h-4 text-[#d97757]" />
-                          <h3 className="font-bold text-base text-[#f3f3ee] font-mono tracking-tight">
-                            {tableName}
-                          </h3>
-                        </div>
-                        <div className="flex items-center space-x-2 pt-0.5">
-                          <span className={`text-[10px] px-2 py-0.2 rounded-full font-mono font-medium ${domainInfo.badgeClass}`}>
-                            {domainInfo.label}
-                          </span>
-                          <span className="text-[11px] text-[#a1a19a] font-mono">
-                            {details.columns?.length || 0} cols
-                          </span>
-                          {details.foreign_keys && details.foreign_keys.length > 0 && (
-                            <span className="text-[11px] text-[#86efac] font-mono">
-                              • {details.foreign_keys.length} FKs
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Copy Table Name Button */}
-                      <button
-                        onClick={() => handleCopyTableName(tableName)}
-                        title="Copy table name"
-                        className="p-1.5 rounded-lg bg-[#242421] hover:bg-[#2e2e2a] border border-[#33332f] text-[#a1a19a] hover:text-[#f3f3ee] transition-colors"
-                      >
-                        {isCopied ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                <section key={tableName} aria-labelledby={`table-${tableName}`} className="panel flex flex-col overflow-hidden">
+                  <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3">
+                    <div className="min-w-0">
+                      <h2 id={`table-${tableName}`} className="measured text-lg tracking-[-0.02em] text-ink" translate="no">{tableName}</h2>
+                      <p className="text-sm text-muted mt-1">
+                        {domainInfo.label}, <span className="measured">{details.columns?.length || 0}</span> columns
+                        {fks.length > 0 && <>, <span className="measured">{fks.length}</span> foreign keys</>}
+                      </p>
                     </div>
+                    <button
+                      onClick={() => handleCopyTableName(tableName)}
+                      aria-label={`Copy table name ${tableName}`}
+                      title="Copy table name"
+                      className="btn btn--quiet btn--sm"
+                    >
+                      {isCopied ? <Check className="w-4 h-4 text-ok" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
+                    </button>
+                  </div>
 
-                    {/* Columns List */}
-                    <div className="space-y-2 pt-3 border-t border-[#2b2b27]">
-                      <div className="flex items-center justify-between text-[11px] text-[#a1a19a] font-semibold uppercase tracking-wider font-mono">
-                        <span className="flex items-center space-x-1.5">
-                          <Columns className="w-3.5 h-3.5 text-[#d97757]" />
-                          <span>Attribute Columns</span>
-                        </span>
-                        <span>Type</span>
-                      </div>
-
-                      <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  <div className="max-h-64 overflow-y-auto overscroll-contain border-t border-rule">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Column</th>
+                          <th scope="col">Type</th>
+                        </tr>
+                      </thead>
+                      <tbody>
                         {(details.detailed_columns || []).map((colStr: string, idx: number) => {
                           const { name: colName, type: colType } = parseColumn(colStr);
-                          const typeBadge = getTypeBadge(colType);
                           const isPk = idx === 0 || colName.endsWith('_id') && colName.startsWith(tableName.slice(0, 3));
-                          const isMatch = searchQuery && colName.toLowerCase().includes(searchQuery.toLowerCase().trim());
-
+                          const isMatch = !!searchQuery && colName.toLowerCase().includes(searchQuery.toLowerCase().trim());
                           return (
-                            <div 
-                              key={idx} 
-                              className={`p-2 rounded-lg bg-[#111110] border ${
-                                isMatch ? 'border-[#d97757]/60 bg-[#d97757]/5' : 'border-[#282824]'
-                              } text-xs font-mono flex items-center justify-between transition-colors`}
-                            >
-                              <div className="flex items-center space-x-2 min-w-0">
-                                {isPk && (
-                                  <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-[#d97757]/20 text-[#f4a284] border border-[#d97757]/30 shrink-0">
-                                    PK
-                                  </span>
-                                )}
-                                <span className={`truncate ${isMatch ? 'text-[#f4a284] font-semibold' : 'text-[#f3f3ee]'}`}>
-                                  {colName}
-                                </span>
-                              </div>
-                              <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-medium shrink-0 ml-2 ${typeBadge.style}`}>
-                                {typeBadge.label}
-                              </span>
-                            </div>
+                            <tr key={idx} className={isMatch ? '[&>td]:!bg-accent-soft' : ''}>
+                              <td className="measured" translate="no">
+                                <span className={isMatch ? 'text-accent' : 'text-ink'}>{colName}</span>
+                                {isPk && <span className="chip ml-2 !py-0">primary key</span>}
+                              </td>
+                              <td className="measured text-muted" translate="no">{colType}</td>
+                            </tr>
                           );
                         })}
-                      </div>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {fks.length > 0 && (
+                    <div className="px-4 py-3 border-t border-rule">
+                      <h3 className="text-sm text-muted mb-2">Foreign keys</h3>
+                      <ul className="space-y-1">
+                        {fks.map((fkStr: string, idx: number) => {
+                          const { fromCol, toTable, toCol } = parseForeignKey(fkStr);
+                          return (
+                            <li key={idx} className="measured text-sm text-ink-2" translate="no">
+                              {fromCol} <span className="text-muted font-sans">references</span>{' '}
+                              <span className="text-cool">{toTable}</span>
+                              <span className="text-muted">({toCol})</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
+                  )}
 
-                    {/* Foreign Keys Section */}
-                    {details.foreign_keys && details.foreign_keys.length > 0 && (
-                      <div className="pt-3 border-t border-[#2b2b27] space-y-2">
-                        <span className="text-[11px] text-[#a1a19a] font-semibold uppercase tracking-wider font-mono flex items-center space-x-1.5">
-                          <Key className="w-3.5 h-3.5 text-[#d97757]" />
-                          <span>Relational Foreign Keys</span>
-                        </span>
-                        <div className="space-y-1.5">
-                          {details.foreign_keys.map((fkStr: string, idx: number) => {
-                            const { fromCol, toTable, toCol } = parseForeignKey(fkStr);
-                            return (
-                              <div 
-                                key={idx} 
-                                className="p-2 rounded-lg bg-[#141413] border border-[#282824] flex items-center justify-between text-xs font-mono"
-                              >
-                                <span className="text-[#f3f3ee] font-medium">{fromCol}</span>
-                                <div className="flex items-center space-x-1.5 text-[11px] text-[#f4a284]">
-                                  <ArrowRight className="w-3 h-3 text-[#a1a19a]" />
-                                  <span className="text-[#93c5fd] font-semibold">{toTable}</span>
-                                  <span className="text-[#a1a19a]">({toCol})</span>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
+                  <div className="mt-auto flex items-center justify-between gap-2 px-4 py-3 border-t border-rule text-sm text-muted">
+                    <span><span className="measured">{details.columns?.length}</span> indexed fields</span>
+                    <Link href="/" className="link">Query It in the Workspace</Link>
                   </div>
-
-                  {/* Card Bottom: Quick Query Action */}
-                  <div className="pt-3 mt-3 border-t border-[#2b2b27] flex items-center justify-between text-xs text-[#686861]">
-                    <span className="font-mono text-[11px]">{details.columns?.length} indexed fields</span>
-                    <Link
-                      href="/"
-                      className="flex items-center space-x-1 text-[#d97757] hover:text-[#e28363] font-medium transition-colors"
-                    >
-                      <span>Query in Workbench</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
-                </div>
+                </section>
               );
             })}
           </div>
         )}
-
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

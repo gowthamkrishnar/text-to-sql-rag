@@ -1,25 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Host_Grotesk, Atkinson_Hyperlegible_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Console theme: Host Grotesk for what a person reads, Atkinson Hyperlegible Mono for what the machine wrote
+const hostGrotesk = Host_Grotesk({
+  variable: "--font-host-grotesk",
+  weight: ["400", "500"],
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const atkinsonMono = Atkinson_Hyperlegible_Mono({
+  variable: "--font-atkinson-mono",
+  weight: ["400", "500"],
   subsets: ["latin"],
+  display: "swap",
 });
-
 
 export const metadata: Metadata = {
   title: "Text2SQL Workspace — AI Natural Language Query Engine",
-  description: "A collection of ready-to-use natural language to SQL queries powered by Google Gemini AI.",
+  description: "Ask questions about a database in plain English; Google Gemini writes read-only SQL for PostgreSQL and the app runs it.",
 };
 
+// theme-color is a meta value, not CSS: the hex equivalent of --color-paper
 export const viewport: Viewport = {
-  themeColor: "#141413",
+  themeColor: "#1a1d21",
   colorScheme: "dark",
 };
 
@@ -29,13 +34,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      data-theme="claude"
-      data-mode="dark"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-[#141413] text-[#f3f3ee]">
+    <html lang="en" className={`${hostGrotesk.variable} ${atkinsonMono.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-paper text-ink">
         <a href="#main" className="skip-link">
           Skip to Main Content
         </a>
@@ -44,4 +44,3 @@ export default function RootLayout({
     </html>
   );
 }
-

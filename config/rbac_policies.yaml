@@ -1,0 +1,58 @@
+# Role-based access control policies for the LangGraph pipeline (POST /ask).
+#
+# Every rule here is enforced by Python code (backend/app/security/), never by the prompt:
+#   tables            which tables the role may read ("*" = all). Others are not retrieved into the prompt,
+#                     and any query touching them is refused.
+#   denied_columns    columns the role may not use ANYWHERE in a query (select, where, join, group by ...).
+#                     They are also removed from the schema the model sees.
+#   masked_columns    columns the role may use for joins, filters and COUNT, but whose values are replaced by
+#                     "[MASKED]" in the result. SELECT * is refused on tables with denied or masked columns.
+#   aggregate_only    true = only aggregate answers (COUNT/SUM/AVG/MIN/MAX, optionally with GROUP BY);
+#                     no query that returns individual rows.
+#   row_filters       SQL condition per table; the query is rewritten (sqlglot) so every use of the table
+#                     only sees rows matching the condition.
+#
+# Tables in this database: departments, instructors, students, courses, enrollments (university),
+# customers, products, orders, order_items (e-commerce), corp_departments, employees (corporate HR).
+
+roles:
+  admin:
+    description: Database owner. Every table and column, nothing masked.
+    tables: "*"
+
+  analyst:
+    description: >
+      Business / academic analyst. Reads university and e-commerce data and the list of corporate departments,
+      but not the HR employee table and not instructor salaries. Personal identifiers (names, e-mails,
+      person IDs) are masked in results.
+    tables: [departments, instructors, students, courses, enrollments,
+             customers, products, orders, order_items, corp_departments]
+    denied_columns:
+      instructors: [salary]
+    masked_columns:
+      students: [student_id, first_name, last_name, email]
+      instructors: [instructor_id, name, email]
+      customers: [customer_id, customer_name]
+      orders: [customer_id]
+      enrollments: [student_id]
+
+  viewer:
+    description: >
+      Public dashboard. Only non-personal catalogue tables, only aggregate answers (counts, totals,
+      averages), never individual rows.
+    tables: [departments, courses, products, orders, corp_departments]
+    denied_columns:
+      orders: [customer_id]
+    aggregate_only: true
+
+  cs_advisor:
+    description: >
+      Row-level example. Academic advisor of the Computer Science department (department_id = 1): sees only
+      CS students, CS courses and the enrollments of CS students; student e-mails are masked.
+    tables: [departments, students, courses, enrollments]
+    masked_columns:
+      students: [email]
+    row_filters:
+      students: "department_id = 1"
+      courses: "department_id = 1"
+      enrollments: "student_id IN (SELECT student_id FROM students WHERE department_id = 1)"

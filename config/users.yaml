@@ -1,0 +1,20 @@
+# Demo users for POST /ask. Each user sends an API key in the X-API-Key header; the key itself is NOT stored
+# here (this file is committed). It is read from the environment variable named in api_key_env, so put the
+# keys in .env (see .env.example). A user whose variable is empty is disabled.
+#
+# Production would not use static keys: users would sign in through an identity provider (OAuth 2.0 / OpenID
+# Connect) and send a short-lived signed JWT; the role would come from a verified claim in that token.
+
+users:
+  - username: alice
+    role: admin
+    api_key_env: DEMO_API_KEY_ADMIN
+  - username: arjun
+    role: analyst
+    api_key_env: DEMO_API_KEY_ANALYST
+  - username: vera
+    role: viewer
+    api_key_env: DEMO_API_KEY_VIEWER
+  - username: chen
+    role: cs_advisor
+    api_key_env: DEMO_API_KEY_CS_ADVISOR

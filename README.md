@@ -16,6 +16,31 @@ example queries that matter for the question instead of the whole schema.
 | Databases | PostgreSQL 16 (data and history), ChromaDB (vectors) |
 | Model | Google Gemini (`gemini-flash-lite-latest`, with fallbacks), `gemini-embedding-001` (768-d) |
 
+## What's new: LangChain, LangGraph and role-based access control
+
+A second pipeline now runs next to the original one (which is unchanged, so the two can be compared):
+
+* **LangChain**: one model factory switches between **Gemini** (cloud) and **Ollama** (`llama3.2`, local, no data
+  leaves the machine) with `LLM_PROVIDER`; retrieval uses `langchain-chroma`; the prompt is a `ChatPromptTemplate`;
+  the model returns a Pydantic `SQLAnswer` (`sql`, `tables_used`, `reasoning`) instead of free text.
+* **LangGraph**: the pipeline is a `StateGraph` (authorize → retrieve → generate → validate → execute → mask →
+  answer → audit) with a repair loop (at most 2 retries) that never retries a security refusal.
+* **Role-based access control** (`config/rbac_policies.yaml`): `admin`, `analyst` (names/e-mails/IDs masked, no HR
+  table), `viewer` (5 non-personal tables, aggregates only) and `cs_advisor` (row-level: Computer Science only).
+  Enforced in four layers by deterministic code (never by the prompt): filtered retrieval, sqlglot syntax-tree
+  checks, read-only execution with row filters, and output masking. Every request is written to an audit log.
+* **Demo login**: `X-API-Key` header mapped to users in `config/users.yaml` (keys come from `.env`).
+
+Try it after `docker compose up` (put e.g. `DEMO_API_KEY_ANALYST=<16+ random characters>` in `.env` first):
+
+```bash
+curl -s localhost:8000/ask -H "X-API-Key: $DEMO_API_KEY_ANALYST" -H "Content-Type: application/json" -d '{"question": "Top 3 students by CGPA"}'
+```
+
+Read more: [docs/ARCHITECTURE_BEFORE.md](docs/ARCHITECTURE_BEFORE.md), [docs/ARCHITECTURE_AFTER.md](docs/ARCHITECTURE_AFTER.md)
+(graph diagram), [docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md) (every new piece explained, with interview
+questions), [DECISIONS.md](DECISIONS.md), and the measured results in [results/EVAL_REPORT.md](results/EVAL_REPORT.md).
+
 ## How it works
 
 ```
@@ -109,11 +134,12 @@ If PostgreSQL is not reachable, the backend falls back to a local SQLite copy so
 
 ```bash
 cd backend
-PYTHONPATH=. python -m pytest -q        # 107 tests: SQL validator, query limits, cost check, efficiency score, self-correction, RAG
+PYTHONPATH=. python -m pytest -q        # 181 tests (+2 live-provider tests, skipped unless RUN_LIVE_TESTS=1)
 cd ../frontend && npm run lint && npm run build
 ```
 
-The tests need no API key and no network. GitHub Actions runs them and the frontend build on every push
+The tests need no API key and no network (they cover the validator, query limits, cost check, RAG, the RBAC
+policy loader, the sqlglot permission checker, masking, row filters, the LangGraph routing and its retry limit). GitHub Actions runs them and the frontend build on every push
 (`.github/workflows/ci.yml`).
 
 ## Evaluation
@@ -127,6 +153,19 @@ PYTHONPATH=. python benchmarks/rag_ablation.py --configs E --repair  # same, wit
 PYTHONPATH=. python benchmarks/rag_spider_eval.py --limit 40        # Spider dev subset (see datasets/README.md)
 PYTHONPATH=. python benchmarks/run_benchmark.py                     # project accuracy benchmark
 ```
+
+### LangGraph pipeline and RBAC evaluation
+
+```bash
+backend/venv/bin/python -m evals.run_all            # from the repository root; about 20 minutes on the free Gemini tier
+backend/venv/bin/python -m evals.run_all --limit 5  # quick check
+```
+
+Writes `results/EVAL_REPORT.md` (plus CSV/JSON): execution accuracy of the old pipeline vs the LangGraph pipeline
+and Gemini vs Ollama on the 30-question suite, the RBAC suite in `evals/rbac_cases.yaml` (block rate on forbidden
+questions and prompt injections, false-block rate, PII leaks found by independent checks), how often the repair
+loop ran and fixed a query, and median/p95 latency per provider. A provider that is not reachable is reported as
+"not run" with the reason. These results do not replace the paper's numbers below.
 
 ### Query efficiency
 
@@ -169,15 +208,22 @@ corp_departments are near-duplicates), and the paper discusses this openly.
 | `GET /api/rag/ablation` | Latest ablation results shown in the dashboard |
 | `GET/POST /api/rag/history-eval[/run]` | Re-run past queries with RAG on and off |
 | `GET/POST /api/benchmarks[/run]` | Benchmark results and runner |
+| `POST /ask` | LangGraph pipeline with RBAC; needs `X-API-Key`; returns decision, SQL, (masked) rows, answer, audit id |
+| `GET /audit` | Recent audit records (admin key only) |
+| `GET /health` | Database, LLM provider and RBAC policy status |
 
 ## Repository layout
 
 ```
 backend/            FastAPI app (app/), RAG code (app/services/rag_*.py), tests/, benchmarks/, scripts/
+backend/app/lc/     LangChain + LangGraph pipeline (models, retriever, chain, graph)
+backend/app/security/  RBAC: policies, sqlglot permission checks, row filters, masking, API keys, audit log
+config/             rbac_policies.yaml, users.yaml
+evals/              python -m evals.run_all (accuracy, RBAC suite, retry loop, latency) -> results/
 frontend/           Next.js dashboard (src/app pages, src/components)
 database/init.sql   Schema and seed data
 docker/             Dockerfiles
-docker-compose.yml  postgres + backend + frontend
+docker-compose.yml  postgres + backend + frontend (+ ollama with COMPOSE_PROFILES=ollama)
 datasets/           Spider download instructions and loader (data not stored in Git)
 docs/               Paper, review reports, project notes
 scripts/            Helper scripts (rebuild UI, run RAG checks)
@@ -187,7 +233,10 @@ More detail on the retrieval layer is in [`backend/RAG.md`](backend/RAG.md).
 
 ## Configuration
 
-Everything is set in `.env` (see `.env.example`). Only `GEMINI_API_KEY` is required. The RAG settings
+Everything is set in `.env` (see `.env.example`). Only `GEMINI_API_KEY` is required. For `POST /ask`, set the
+`DEMO_API_KEY_*` variables (a user with an empty key is disabled) and optionally `LLM_PROVIDER=ollama`
+(start Ollama with `COMPOSE_PROFILES=ollama docker compose up --build`, set `OLLAMA_BASE_URL=http://ollama:11434`,
+then `docker compose exec ollama ollama pull llama3.2` and `... ollama pull nomic-embed-text`). The RAG settings
 (`RAG_SCHEMA_TOP_K`, `RAG_EXAMPLES_TOP_K`, …) are optional.
 
 ## Troubleshooting

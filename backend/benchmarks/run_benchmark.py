@@ -41,6 +41,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from app.services import query_cost  # noqa: E402  (pure helpers; no app settings needed)
+
 # ---------------------------------------------------------------------------
 # Optional: direct DB access for executing gold SQL (bypasses HTTP)
 # ---------------------------------------------------------------------------
@@ -348,6 +351,9 @@ def _evaluate_case(case: Dict, api_url: str, engine, delay: float,
         if exp_max_rows is not None:
             result["exec_accuracy"] = result["exec_accuracy"] and len(gen_rows) <= exp_max_rows
 
+    # --- Efficiency: planner cost, time and pages read, generated vs reference (PostgreSQL only) ---
+    result.update(query_cost.efficiency_fields(gold_sql, gen_sql, engine))
+
     if delay > 0:
         time.sleep(delay)
 
@@ -401,6 +407,13 @@ def _print_report(results: List[Dict], total_time: float) -> None:
     print(f"  Exact Match        (EM): {em_success}/{n}  ({100*em_success/n:.1f}%)")
     print(f"  Blocked by guardrail   : {blocked}/{n}")
     print(f"  Avg latency            : {avg_latency:.0f} ms")
+    eff = query_cost.efficiency_metrics(results)
+    if eff["cost_measured_cases"]:
+        print(f"  VES (planner cost)     : {eff['ves_cost']:.3f}   (1.0 = as cheap as the reference SQL)")
+        print(f"  VES (execution time)   : {eff['ves_time']:.3f}")
+        print(f"  VES (pages read)       : {eff['ves_buffers']:.3f}")
+        if eff["much_dearer_than_gold"]:
+            print(f"  >2x reference cost     : {', '.join(eff['much_dearer_than_gold'])}")
     print(f"  Total runtime          : {total_time:.1f} s")
 
     # Per-domain breakdown
@@ -534,6 +547,7 @@ def main():
             "exact_match_rate": sum(1 for r in results if r["exact_match"]) / len(results),
             "avg_latency_ms": sum(r["latency_ms"] for r in results) / len(results),
             "blocked_count": sum(1 for r in results if r["blocked"]),
+            **query_cost.efficiency_metrics(results),
         },
         "cases": results,
     }

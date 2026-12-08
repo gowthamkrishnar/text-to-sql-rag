@@ -144,6 +144,7 @@ class GenerateSQLRequest(RagOptions):
 
 class ExecuteQueryRequest(BaseModel):
     sql_query: str = Field(..., example="SELECT * FROM students WHERE cgpa > 8;")
+    confirm_expensive: bool = False  # run even if the planner expects a very large query
 
 class ProcessQueryRequest(RagOptions):
     prompt: str = Field(..., example="List top 5 products by revenue.")
@@ -208,7 +209,7 @@ def generate_sql(request: GenerateSQLRequest):
 @router.post("/execute-query")
 def execute_query(request: ExecuteQueryRequest):
     """Validates and executes a SQL query on PostgreSQL."""
-    result = executor_service.execute_query(request.sql_query)
+    result = executor_service.execute_query(request.sql_query, confirm_expensive=request.confirm_expensive)
     return result
 
 
@@ -281,7 +282,9 @@ def process_full_query(request: ProcessQueryRequest):
         sql_query=exec_result.get("sql_query", generated_sql),
         row_count=exec_result.get("row_count", 0),
         execution_time_ms=exec_result.get("execution_time_ms", 0),
-        status="blocked" if is_exec_blocked else ("success" if exec_result.get("success") else "error"),
+        status="blocked" if is_exec_blocked else (
+            "success" if exec_result.get("success") else "held" if exec_result.get("needs_confirmation") else "error"
+        ),
     )
 
     return {
@@ -312,7 +315,9 @@ def _repair_failed_sql(request: ProcessQueryRequest, llm_prompt: Optional[str], 
     info: Dict[str, Any] = {"attempted": False, "repaired": False, "attempts": 0,
                             "original_sql": None, "original_error": None}
     enabled = settings.SQL_REPAIR_ENABLED if request.sql_repair is None else request.sql_repair
-    if not enabled or not llm_prompt or exec_result.get("success") or exec_result.get("blocked"):
+    # A query held for being too large did not fail: there is nothing for the model to fix
+    if (not enabled or not llm_prompt or exec_result.get("success") or exec_result.get("blocked")
+            or exec_result.get("needs_confirmation")):
         return info
 
     info.update(attempted=True, original_sql=sql, original_error=exec_result.get("error"))

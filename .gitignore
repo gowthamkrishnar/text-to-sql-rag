@@ -36,3 +36,4 @@ datasets/huggingface_spider/*.parquet
 *.swp
 frontend/CLAUDE.md
 frontend/AGENTS.md
+docs/_rep_src.tgz

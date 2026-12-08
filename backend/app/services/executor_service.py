@@ -8,14 +8,16 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.db.session import reader_engine
 from app.services.sql_validator import sanitize_and_validate_sql, SQLValidationError
+from app.services import query_cost
 
 logger = logging.getLogger(__name__)
 
 class SQLExecutorService:
-    def execute_query(self, raw_sql: str) -> Dict[str, Any]:
+    def execute_query(self, raw_sql: str, confirm_expensive: bool = False) -> Dict[str, Any]:
         """
         Validates and executes a SQL query on PostgreSQL, returning structured
-        results, timing metrics, and automatic chart visualization suggestions.
+        results, timing metrics, the planner's cost estimate, and automatic chart visualization suggestions.
+        A query the planner expects to be very large is not run unless confirm_expensive is True.
         """
         start_time = time.perf_counter()
 
@@ -42,6 +44,25 @@ class SQLExecutorService:
         try:
             # Closing the connection rolls the transaction back, which also clears the SET LOCAL.
             with reader_engine.connect() as connection, self._limits(connection, timeout_ms):
+                # The planner's estimate costs a millisecond and does not run the query
+                plan = self._estimate(connection, validated_sql)
+                limit = settings.QUERY_MAX_ESTIMATED_ROWS
+                if (plan and settings.QUERY_COST_CHECK and not confirm_expensive
+                        and plan.get("largest_step_rows", 0) > limit):
+                    return {
+                        "success": False,
+                        "blocked": False,
+                        "needs_confirmation": True,
+                        "sql_query": validated_sql,
+                        "columns": [],
+                        "rows": [],
+                        "row_count": 0,
+                        "execution_time_ms": round((time.perf_counter() - start_time) * 1000, 2),
+                        "visualization": None,
+                        "plan": plan,
+                        "error": query_cost.describe_for_user(plan, limit),
+                    }
+
                 # stream_results: a server-side cursor, so rows beyond the cap are never loaded
                 result = connection.execute(
                     text(validated_sql), execution_options={"stream_results": True}
@@ -86,6 +107,7 @@ class SQLExecutorService:
                     "truncated": truncated,
                     "execution_time_ms": elapsed_ms,
                     "visualization": chart_recommendation,
+                    "plan": plan,
                     "error": None
                 }
 
@@ -110,6 +132,23 @@ class SQLExecutorService:
                 "visualization": None,
                 "error": message
             }
+
+    @staticmethod
+    def _estimate(connection, sql: str):
+        """Planner estimate, or None (SQLite, or EXPLAIN failed: then the query simply runs as before)."""
+        if connection.dialect.name != "postgresql":
+            return None
+        # A savepoint: if EXPLAIN fails (usually the query itself is wrong, which the real run then reports),
+        # only the EXPLAIN is undone and the read-only transaction and its time limit stay in place.
+        savepoint = connection.begin_nested()
+        try:
+            plan = query_cost.explain(connection, sql)
+            savepoint.commit()
+            return plan
+        except Exception as exc:
+            savepoint.rollback()
+            logger.debug("EXPLAIN failed, running without a cost estimate: %s", exc)
+            return None
 
     @contextmanager
     def _limits(self, connection, timeout_ms: int):

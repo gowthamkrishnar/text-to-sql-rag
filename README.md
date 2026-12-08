@@ -68,6 +68,10 @@ Every query that passes the validator runs with these limits:
 
 * **Time limit:** cancelled after 5 seconds (`QUERY_TIMEOUT_MS`).
 * **Row cap:** at most 1,000 rows are returned, and the dashboard says when a result was cut (`QUERY_MAX_ROWS`).
+* **Cost check:** before running, the app asks PostgreSQL's planner (`EXPLAIN`) how much work the query is. If any
+  step is expected to handle more than 1,000,000 rows (a cross join, a missing filter), the query is held and the
+  dashboard asks before running it (`QUERY_MAX_ESTIMATED_ROWS`, off with `QUERY_COST_CHECK=false`). Every result also
+  shows the planner cost and which tables were fully scanned.
 * **Read-only:** on PostgreSQL, queries run in a read-only transaction as the `text2sql_reader` role, which can only
   `SELECT` and cannot read the query history. A new database creates the role automatically. For an existing one, run
   `bash scripts/create_reader_role.sh` once.
@@ -105,7 +109,7 @@ If PostgreSQL is not reachable, the backend falls back to a local SQLite copy so
 
 ```bash
 cd backend
-PYTHONPATH=. python -m pytest -q        # 82 tests: SQL validator, query limits, self-correction, confidence, RAG, evaluation metrics
+PYTHONPATH=. python -m pytest -q        # 107 tests: SQL validator, query limits, cost check, efficiency score, self-correction, RAG
 cd ../frontend && npm run lint && npm run build
 ```
 
@@ -123,6 +127,17 @@ PYTHONPATH=. python benchmarks/rag_ablation.py --configs E --repair  # same, wit
 PYTHONPATH=. python benchmarks/rag_spider_eval.py --limit 40        # Spider dev subset (see datasets/README.md)
 PYTHONPATH=. python benchmarks/run_benchmark.py                     # project accuracy benchmark
 ```
+
+### Query efficiency
+
+Accuracy says whether the rows are right, not whether the query was a sensible way to get them. The benchmark
+runners therefore run `EXPLAIN (ANALYZE, BUFFERS)` on the generated and the reference SQL (read-only transaction)
+and report the **Valid Efficiency Score** from the BIRD benchmark (Li et al., 2023):
+`VES = (1/N) Σ [correct] · sqrt(cost_reference / cost_generated)`. A wrong answer scores 0; a correct one scores 1
+when it costs the same as the reference, more when cheaper, less when dearer. It is reported three ways: planner
+cost, execution time and pages read. On this small demo database times are a few milliseconds and mostly noise,
+so planner cost and pages read are the meaningful ones. Cases more than twice as expensive as the reference are
+listed. Efficiency needs PostgreSQL; on the SQLite fallback the fields are empty.
 
 Results reported in the paper (own 30-question suite, n=30; Spider dev subset, n=32):
 
@@ -145,7 +160,7 @@ corp_departments are near-duplicates), and the paper discusses this openly.
 | `POST /api/query` | Question → SQL → validation → execution (one repair retry on a database error) → chart hints, confidence (optional `use_schema_rag`, `use_example_rag` and `sql_repair` switches) |
 | `POST /api/feedback` | Thumbs up (1) or down (-1) for a generated query |
 | `POST /api/generate-sql` | Question → SQL only |
-| `POST /api/execute-query` | Validate and run a SQL string |
+| `POST /api/execute-query` | Validate and run a SQL string (`confirm_expensive: true` runs a query held by the cost check) |
 | `GET /api/schema` | Live schema (tables, columns, keys) |
 | `GET /api/history` | Query history |
 | `POST /api/export` | CSV, Excel or PDF export |

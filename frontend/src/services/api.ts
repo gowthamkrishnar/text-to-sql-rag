@@ -41,6 +41,18 @@ export interface RagMeta {
   error?: string;
 }
 
+// PostgreSQL planner estimate for a query (EXPLAIN); absent on the SQLite fallback
+export interface QueryPlan {
+  total_cost: number;
+  estimated_rows: number;
+  largest_step_rows: number;
+  node_count: number;
+  scan_count: number;
+  seq_scans: string[];
+  index_scans: string[];
+  top_node?: string;
+}
+
 export interface SqlRepairInfo {
   attempted: boolean;
   repaired: boolean;
@@ -79,6 +91,8 @@ export interface QueryResponse {
     rows: Record<string, any>[];
     row_count: number;
     truncated?: boolean;
+    needs_confirmation?: boolean;
+    plan?: QueryPlan | null;
     execution_time_ms: number;
     visualization?: {
       recommended_chart: 'bar' | 'pie' | 'line' | 'area' | 'table';
@@ -98,7 +112,7 @@ export interface HistoryItem {
   row_count: number;
   execution_time_ms: number;
   timestamp: string;
-  status: 'success' | 'error' | 'blocked';
+  status: 'success' | 'error' | 'blocked' | 'held';
 }
 
 export const processTextToSqlQuery = async (

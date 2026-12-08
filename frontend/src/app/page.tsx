@@ -53,7 +53,7 @@ export default function Dashboard() {
     try {
       const data = await processTextToSqlQuery(promptText, { rag: useRag });
       setCurrentQueryResponse(data);
-      if (data.execution.error && !data.blocked) {
+      if (data.execution.error && !data.blocked && !data.execution.needs_confirmation) {
         setError(data.execution.error);
       }
     } catch (err: any) {
@@ -100,7 +100,7 @@ export default function Dashboard() {
         });
       }
 
-      if (res.data.error && !isBlocked) {
+      if (res.data.error && !isBlocked && !res.data.needs_confirmation) {
         setError(res.data.error);
       }
     } catch (err: any) {
@@ -110,7 +110,28 @@ export default function Dashboard() {
     }
   };
 
+  // The user confirmed a query the planner estimated as very large: run it, keeping the rest of the answer
+  const handleRunAnyway = async () => {
+    if (!currentQueryResponse) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiClient.post('/execute-query', {
+        sql_query: currentQueryResponse.execution.sql_query || currentQueryResponse.generated_sql,
+        confirm_expensive: true,
+      });
+      setCurrentQueryResponse({ ...currentQueryResponse, execution: res.data });
+      if (res.data.error) setError(res.data.error);
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } }).response?.data?.detail;
+      setError(detail || 'Error executing SQL query. Check the SQL, then run it again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const resp = currentQueryResponse;
+  const held = !!resp && !resp.blocked && !!resp.execution.needs_confirmation;
   const blocked = !!resp?.blocked;
   const succeeded = !!resp && !blocked && resp.execution.success;
   const retrievalOn = !!ragStatus?.available && useRag && (ragStatus.examples_enabled || ragStatus.schema_enabled);
@@ -242,6 +263,22 @@ export default function Dashboard() {
                   </div>
                 )}
 
+                {!loading && held && resp && (
+                  <div role="alert" className="panel px-4 py-4 space-y-3">
+                    <div>
+                      <p className="text-base text-ink">This query was not run yet</p>
+                      <p className="text-sm text-muted mt-1 max-w-[70ch]">{resp.execution.error}</p>
+                    </div>
+                    <p className="text-sm text-muted">
+                      Add a filter or a LIMIT to the SQL above and run it again, or run it as it is. The 5-second time limit
+                      and 1,000-row cap still apply.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button onClick={handleRunAnyway} className="btn btn--primary">Run It Anyway</button>
+                    </div>
+                  </div>
+                )}
+
                 {!loading && !resp && !error && (
                   <p className="panel px-4 py-5 text-sm text-muted">Rows, timing and a chart appear here once the query runs.</p>
                 )}
@@ -254,6 +291,7 @@ export default function Dashboard() {
                       rowCount={resp.execution.row_count}
                       truncated={resp.execution.truncated}
                       executionTimeMs={resp.execution.execution_time_ms}
+                      plan={resp.execution.plan}
                       onExportClick={() => setIsExportOpen(true)}
                     />
                     <Visualizer

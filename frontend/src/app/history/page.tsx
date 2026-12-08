@@ -86,6 +86,8 @@ export default function HistoryPage() {
                           <span className="chip chip--bad">Blocked by the security guardrail</span>
                         ) : isError ? (
                           <span className="chip chip--bad">Failed</span>
+                        ) : item.status === 'held' ? (
+                          <span className="chip">Held: estimated too large to run</span>
                         ) : (
                           <>
                             <span className="measured text-cool">{item.row_count} rows</span>

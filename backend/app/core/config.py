@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Safe execution limits for generated / user-edited SQL
     QUERY_TIMEOUT_MS: int = 5000             # a query running longer than this is cancelled
     QUERY_MAX_ROWS: int = 1000               # at most this many rows are returned
+    # Before running, ask PostgreSQL's planner how much work the query is. If any step is expected to handle
+    # more rows than this, the query is not run until the user confirms (QUERY_COST_CHECK=false turns it off).
+    QUERY_COST_CHECK: bool = True
+    QUERY_MAX_ESTIMATED_ROWS: int = 1_000_000
     # Read-only database role used to run queries (created by database/reader_role.sql).
     # If it cannot log in, queries still run on the main user inside a read-only transaction.
     POSTGRES_READER_USER: str = "text2sql_reader"

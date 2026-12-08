@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Search, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { QueryPlan } from '@/services/api';
 
 interface ResultsTableProps {
   columns: string[];
@@ -9,6 +10,7 @@ interface ResultsTableProps {
   rowCount: number;
   truncated?: boolean;
   executionTimeMs: number;
+  plan?: QueryPlan | null;
   onExportClick: () => void;
 }
 
@@ -18,6 +20,7 @@ export default function ResultsTable({
   rowCount,
   truncated,
   executionTimeMs,
+  plan,
   onExportClick
 }: ResultsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -51,6 +54,12 @@ export default function ResultsTable({
               <span className="text-base text-muted"> ms</span>
             </p>
           </div>
+          {plan && (
+            <div title="PostgreSQL planner estimate (EXPLAIN): a unitless measure of the work the query needs">
+              <p className="text-sm text-muted mb-2">Planner cost</p>
+              <p className="reading text-2xl text-ink-2">{plan.total_cost.toLocaleString()}</p>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -76,6 +85,19 @@ export default function ResultsTable({
           </button>
         </div>
       </div>
+
+      {plan && (
+        <p className="px-4 py-2 border-b border-rule text-sm text-muted">
+          Plan: {plan.scan_count} table {plan.scan_count === 1 ? 'read' : 'reads'}
+          {plan.seq_scans.length > 0 && (
+            <>, full scan of <span className="measured text-ink-2" translate="no">{plan.seq_scans.join(', ')}</span></>
+          )}
+          {plan.index_scans.length > 0 && (
+            <>, index on <span className="measured text-ink-2" translate="no">{plan.index_scans.join(', ')}</span></>
+          )}
+          , largest step about <span className="measured text-ink-2">{plan.largest_step_rows.toLocaleString()}</span> rows
+        </p>
+      )}
 
       {truncated && (
         <p role="status" className="px-4 py-3 border-b border-rule bg-paper-3 text-sm text-ink-2">

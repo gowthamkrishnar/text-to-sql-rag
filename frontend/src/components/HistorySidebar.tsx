@@ -61,6 +61,8 @@ export default function HistorySidebar({ onSelectQuery, currentPrompt }: History
                         <span className="text-bad">Blocked</span>
                       ) : item.status === 'error' ? (
                         <span className="text-bad">Failed</span>
+                      ) : item.status === 'held' ? (
+                        <span className="text-muted">Held, too large to run</span>
                       ) : (
                         <span className="measured text-cool">{item.row_count} rows</span>
                       )}

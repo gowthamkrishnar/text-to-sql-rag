@@ -17,7 +17,7 @@ Rules for every item:
 | 0.1 | Fix the table-retrieval dip (descriptions done; re-run `check_schema_rag.sh`) | S |
 | 0.2 | Explain the 83.3% dashboard run | S |
 | 0.3 | SQL self-correction retry (done; measure with `rag_ablation.py --repair`) | S |
-| 5 | Safe execution (done except the EXPLAIN cost check) | S–M |
+| 5 | Safe execution (done, including the EXPLAIN cost check and the VES efficiency metric) | S–M |
 | 6a | Confidence badge + thumbs up/down (done) | S–M |
 | 2a | Business glossary (JSON version) | M |
 | 10a | GitHub Actions CI (done; lint is advisory until the `any` types are fixed) | S |

@@ -8,6 +8,7 @@ from typing import Dict, Any, Optional, List
 import requests
 
 from app.db.session import engine
+from app.services import query_cost
 from sqlalchemy import text as sa_text
 
 logger = logging.getLogger(__name__)
@@ -242,7 +243,8 @@ class BenchmarkService:
                         if is_blocked:
                             exec_res = {"success": False, "columns": [], "rows": [], "error": "Blocked"}
                         else:
-                            exec_res = executor_service.execute_query(gen_sql)
+                            # Accuracy run: a large query is still run (and its cost recorded below)
+                            exec_res = executor_service.execute_query(gen_sql, confirm_expensive=True)
                     except Exception as e:
                         ai_res = {"generated_sql": "", "blocked": False}
                         exec_res = {"success": False, "columns": [], "rows": [], "error": str(e)}
@@ -285,7 +287,10 @@ class BenchmarkService:
                         "gold_row_count": len(gold_rows) if gold_rows is not None else 0,
                         "columns": gen_cols or (gold_cols if gold_cols else []),
                         "records": gen_rows[:50],
-                        "error": exec_res.get("error")
+                        "error": exec_res.get("error"),
+                        # Planner cost, time and pages read for the generated and the reference SQL
+                        **query_cost.efficiency_fields(case["gold_sql"],
+                                                       gen_sql if exec_res.get("success") else None, engine),
                     })
 
                 total_time = time.perf_counter() - t_start
@@ -298,6 +303,7 @@ class BenchmarkService:
                     "exact_match_rate": sum(1 for r in results if r["exact_match"]) / n if n else 0,
                     "avg_latency_ms": sum(r["latency_ms"] for r in results) / n if n else 0,
                     "blocked_count": sum(1 for r in results if r["blocked"]),
+                    **query_cost.efficiency_metrics(results),
                 }
 
                 report = {

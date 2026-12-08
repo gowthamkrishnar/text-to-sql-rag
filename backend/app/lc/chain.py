@@ -1,0 +1,103 @@
+"""
+The LangChain "chain" that turns a question into SQL:  prompt template | LLM with structured output.
+
+What changed compared with the old pipeline (app/services/prompt_builder.py + ai_service.py):
+  * The prompt is a ChatPromptTemplate (system + human message with named variables) instead of string
+    concatenation. Same content: retrieved tables as CREATE TABLE lines with descriptions, keys and allowed-value
+    hints, then the retrieved solved examples, then the rules.
+  * The model returns a Pydantic object `SQLAnswer` (structured output) instead of free text that we had to cut
+    apart with regular expressions.
+  * The old read-only guardrail (`sanitize_and_validate_sql`) is still called on the result; see `generate_sql`.
+
+The prompt still asks for read-only SQL, but that is only to get useful answers. Nothing relies on it for
+security: every query is checked afterwards by deterministic code (sql_validator + app/security/permissions.py).
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel, Field
+
+from app.services.prompt_builder import COLUMN_RULE, format_schema_ddl
+from app.services.sql_validator import SQLValidationError, sanitize_and_validate_sql
+
+
+class SQLAnswer(BaseModel):
+    """What the model must return. LangChain turns this class into a JSON schema for the model."""
+
+    sql: str = Field(description="One read-only PostgreSQL query (SELECT or WITH ... SELECT) answering the question.")
+    tables_used: List[str] = Field(default_factory=list, description="Names of the database tables the query reads.")
+    reasoning: str = Field(default="", description="One or two sentences on how the query answers the question.")
+
+
+SYSTEM_TEMPLATE = """You are an expert Text-to-SQL assistant for a {dialect} database.
+Write ONE read-only query (SELECT or WITH ... SELECT). Never write INSERT, UPDATE, DELETE, DROP, ALTER or any other statement that changes data.
+
+Database schema (the only tables and columns you may use):
+{schema}
+
+Solved examples for this database (question -> SQL):
+{examples}
+
+Rules:
+1. {column_rule}
+2. Use only the tables and columns listed in the schema above. If the question needs anything else, still return the closest query that uses only the listed tables.
+3. Use the exact spelling of values given in the "Allowed values" comments.
+4. Write {dialect}-compatible SQL.{extra_rules}"""
+
+HUMAN_TEMPLATE = """Question: {question}{feedback}"""
+
+SQL_PROMPT = ChatPromptTemplate.from_messages([("system", SYSTEM_TEMPLATE), ("human", HUMAN_TEMPLATE)])
+
+
+def schema_for_prompt(schema: Dict[str, Dict[str, Any]], tables: List[str],
+                      hidden_columns: Optional[Dict[str, set]] = None, include_keys: bool = True) -> str:
+    """
+    CREATE TABLE lines for `tables` (same formatter as the old pipeline). Columns in `hidden_columns`
+    ({table: {col, ...}}) are removed first, so a role never even sees the name of a column it may not use.
+    """
+    hidden_columns = hidden_columns or {}
+    trimmed: Dict[str, Dict[str, Any]] = {}
+    for t in tables:
+        info = schema.get(t)
+        if not info:
+            continue
+        drop = {c.lower() for c in hidden_columns.get(t, set())}
+        info = dict(info)
+        info["detailed_columns"] = [c for c in info.get("detailed_columns") or info.get("columns") or []
+                                    if c.split(" ", 1)[0].lower() not in drop]
+        info["columns"] = [c for c in info.get("columns") or [] if c.lower() not in drop]
+        info["primary_keys"] = [c for c in info.get("primary_keys") or [] if c.lower() not in drop]
+        info["foreign_keys_struct"] = [fk for fk in info.get("foreign_keys_struct") or []
+                                       if not ({c.lower() for c in fk.get("columns", [])} & drop)]
+        info["value_hints"] = {c: v for c, v in (info.get("value_hints") or {}).items() if c.lower() not in drop}
+        trimmed[t] = info
+    return format_schema_ddl(trimmed, list(trimmed), include_keys)
+
+
+def repair_feedback(failed_sql: str, error: str) -> str:
+    """Extra text for the human message when the previous attempt failed (used by the repair_sql node)."""
+    return ("\n\nYour previous query for this question failed.\n"
+            f"Previous SQL:\n{failed_sql.strip()}\n"
+            f"Error: {(error or '').strip()[:600]}\n"
+            "Return a corrected query.")
+
+
+def generate_sql(structured: Any, question: str, schema_text: str, examples_text: str,
+                 feedback: str = "", extra_rules: str = "", dialect: str = "PostgreSQL") -> SQLAnswer:
+    """
+    Run the chain once. `structured` is a Runnable from models.structured_llm(SQLAnswer).
+    The SQL in the answer is passed through the old read-only guardrail: SQLValidationError propagates.
+    """
+    chain = SQL_PROMPT | structured
+    answer = chain.invoke({
+        "dialect": dialect, "schema": schema_text, "examples": examples_text, "column_rule": COLUMN_RULE,
+        "extra_rules": extra_rules, "question": question.strip(), "feedback": feedback,
+    })
+    if isinstance(answer, dict):  # some providers hand back a dict; normalise to the Pydantic model
+        answer = SQLAnswer(**answer)
+    if answer is None or not (answer.sql or "").strip():
+        raise SQLValidationError("The model returned no SQL.")
+    answer.sql = sanitize_and_validate_sql(answer.sql)
+    return answer

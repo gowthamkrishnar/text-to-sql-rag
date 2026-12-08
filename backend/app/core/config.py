@@ -59,6 +59,25 @@ class Settings(BaseSettings):
     SCHEMA_HINT_MAX_VALUES: int = 12
     SCHEMA_INCLUDE_KEYS: bool = True         # add PRIMARY KEY / FOREIGN KEY info to the prompt schema
 
+    # --- LangChain / LangGraph pipeline (POST /ask). The old pipeline above is unchanged. ---
+    # Which model provider LangChain uses: "gemini" (cloud) or "ollama" (local, no data leaves the machine)
+    LLM_PROVIDER: str = "gemini"
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "llama3.2"
+    OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
+    LLM_TEMPERATURE: float = 0.0
+    # Separate Chroma folder for the LangChain collections, so the old index is never touched
+    LC_STORE_PATH: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "rag_store_lc"))
+    LC_TABLE_TOP_K: int = 4
+    LC_EXAMPLE_TOP_K: int = 4
+    LC_MAX_TABLES: int = 6
+    LC_MAX_REPAIRS: int = 2                  # repair_sql retries in the graph (security failures are never retried)
+    LC_ANSWER_WITH_LLM: bool = False         # False = template summary (no extra model call, no data sent for it)
+
+    # --- Role-based access control (see config/rbac_policies.yaml and config/users.yaml) ---
+    RBAC_CONFIG_DIR: str = ""                # empty = auto-detect the repository's config/ folder
+    AUDIT_DB_PATH: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "audit_log.db"))
+
     # CORS
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",

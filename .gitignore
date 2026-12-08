@@ -37,3 +37,6 @@ datasets/huggingface_spider/*.parquet
 frontend/CLAUDE.md
 frontend/AGENTS.md
 docs/_rep_src.tgz
+
+# LangChain Chroma collections and the RBAC audit log (generated at runtime)
+backend/rag_store_lc/

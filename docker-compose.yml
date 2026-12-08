@@ -35,12 +35,25 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgrespassword}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # LangGraph pipeline (POST /ask). LLM_PROVIDER=ollama needs Ollama: either `COMPOSE_PROFILES=ollama`
+      # (container below, OLLAMA_BASE_URL=http://ollama:11434) or Ollama on your machine
+      # (OLLAMA_BASE_URL=http://host.docker.internal:11434).
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      RBAC_CONFIG_DIR: /app/config
+      AUDIT_DB_PATH: /app/runtime/audit_log.db
+      LC_STORE_PATH: /app/rag_store_lc
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
       - ./backend/app:/app/app
       - ./backend/benchmarks:/app/benchmarks   # ablation results written on the host
       - ./backend/rag_store:/app/rag_store   # RAG index built on the host (scripts/build_rag_index.py)
+      - ./backend/rag_store_lc:/app/rag_store_lc   # LangChain collections (built on first /ask)
+      - ./config:/app/config:ro   # RBAC policies and demo users (read-only inside the container)
+      - audit_data:/app/runtime   # audit log survives container rebuilds
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,5 +71,18 @@ services:
     depends_on:
       - backend
 
+  # Optional local model server. Start with:  COMPOSE_PROFILES=ollama docker compose up --build
+  # then once:  docker compose exec ollama ollama pull llama3.2 && docker compose exec ollama ollama pull nomic-embed-text
+  ollama:
+    image: ollama/ollama:0.40.21
+    container_name: text2sql-ollama
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
 volumes:
   postgres_data:
+  audit_data:
+  ollama_models:

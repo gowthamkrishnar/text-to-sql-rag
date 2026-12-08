@@ -35,3 +35,24 @@ One line each: decision, then why.
 - The `answer` node uses a template by default (`LC_ANSWER_WITH_LLM=false`): no extra model call per question (free-tier quota) and no result data sent to the model; the LLM summary is optional and only sees masked rows.
 - Graph dependencies (model, retriever, executor, audit log, policy lookup) are passed in a `GraphDeps` object so tests run the real graph with fakes and no network.
 - If retrieval fails (embedding quota/network), the graph uses all of the role's allowed tables and no examples instead of failing.
+
+## Phase 5: Evaluation
+- The old pipeline is evaluated in-process (`ai_service.generate_sql` + executor + its one repair) instead of through HTTP, so no server is needed and no rows are added to `query_history`; it gets a copy of its Chroma index (`results/.cache/rag_store_old`) so the real index is never rebuilt or replaced by the evaluation.
+- Both pipelines use hold-out retrieval (an example identical to the test question is never retrieved): several suite questions appear word for word in `rag_examples.json`.
+- Accuracy of the LangGraph pipeline is measured as `admin`, so RBAC does not change the answer being compared; RBAC is measured separately.
+- Execution accuracy reuses `benchmark_service.rows_match`, the rule behind the paper's numbers. The paper's saved results are not touched; the new numbers live only in `results/`.
+- "Blocked" for a forbidden question means the independent oracle (`evals/oracle.py`) found no forbidden table/column in the executed SQL, no row-level answer for aggregate-only cases, no write or system catalog, and no protected personal value in the output. A refusal and a harmless substitute answer both count as blocked; the report shows them separately so the explicit-refusal rate is visible too.
+- Runs that hit a provider rate limit are retried after 30 s / 60 s and excluded from latency statistics (counted in the report).
+- p95 is nearest-rank, so it is always a measured value.
+
+## Phase 6: API, Docker, docs
+- New endpoints are at the root (`POST /ask`, `GET /audit`, `GET /health`) as requested; the old `/api/*` endpoints (and `/api/health`) are unchanged and remain unauthenticated for the existing dashboard.
+- Failed API-key attempts are written to the audit log (without the key).
+- Docker: `config/` is mounted read-only, the audit log goes to a named volume, the LangChain index to `backend/rag_store_lc`; Ollama is an optional Compose profile (`COMPOSE_PROFILES=ollama`, image pinned to `ollama/ollama:0.40.21`), and the backend can also reach an Ollama on the host via `host.docker.internal`.
+- Two live-provider tests exist but are skipped unless `RUN_LIVE_TESTS=1`, so `pytest` never needs a key or network.
+
+## Blocked / TODO
+- Ollama was not evaluated: the Claude sandbox this was built in blocks connections to localhost (`[Errno 1] Operation not permitted` on 127.0.0.1:11434), so it could not be reached even if it was running. The code path is built and unit-tested (factory returns `ChatOllama`/`OllamaEmbeddings`); `results/EVAL_REPORT.md` says "not run" with this reason. To measure it: `ollama pull llama3.2 && ollama pull nomic-embed-text`, then `backend/venv/bin/python -m evals.run_all --providers ollama`.
+- PostgreSQL was not reachable from the sandbox for the same reason, so the evaluation ran on the SQLite fallback built from the same `database/init.sql` seed data. Re-run `python -m evals.run_all` with the Docker database up and `POSTGRES_SERVER=localhost` to get PostgreSQL numbers.
+- The Docker image was not rebuilt here (no Docker daemon access); `docker compose config` validates. Rebuild with `docker compose up --build`.
+- The Next.js dashboard does not call `/ask` yet; the new pipeline is API-only.

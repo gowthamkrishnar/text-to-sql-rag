@@ -28,3 +28,10 @@ One line each: decision, then why.
 - Row-level filter by rewriting each use of the table into a filtered sub-query with sqlglot (`cs_advisor`); production should use PostgreSQL row-level security with per-role logins instead. The demo keeps one read-only login for all app roles.
 - Demo auth: API keys from environment variables named in `config/users.yaml`, compared in constant time; keys shorter than 16 characters disable the user. Production: OAuth 2.0 / OIDC with JWTs.
 - Audit log in its own SQLite file (`AUDIT_DB_PATH`, git-ignored via `*.db`), not in PostgreSQL, so the read-only query role can never read it and it works when PostgreSQL is down. Result rows are not stored in the log.
+
+## Phase 3: LangGraph
+- `generate_sql(..., validate=False)` in the graph: the `validate_sql` node runs the old guardrail together with the RBAC checks, and the audit log needs the raw SQL even when it is refused.
+- Security refusals and "query too large" holds end the graph without retry; only "invalid" SQL and database errors go to `repair_sql` (max 2). A repair that produces a forbidden query is refused like any other.
+- The `answer` node uses a template by default (`LC_ANSWER_WITH_LLM=false`): no extra model call per question (free-tier quota) and no result data sent to the model; the LLM summary is optional and only sees masked rows.
+- Graph dependencies (model, retriever, executor, audit log, policy lookup) are passed in a `GraphDeps` object so tests run the real graph with fakes and no network.
+- If retrieval fails (embedding quota/network), the graph uses all of the role's allowed tables and no examples instead of failing.

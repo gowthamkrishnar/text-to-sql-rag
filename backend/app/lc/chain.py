@@ -85,10 +85,13 @@ def repair_feedback(failed_sql: str, error: str) -> str:
 
 
 def generate_sql(structured: Any, question: str, schema_text: str, examples_text: str,
-                 feedback: str = "", extra_rules: str = "", dialect: str = "PostgreSQL") -> SQLAnswer:
+                 feedback: str = "", extra_rules: str = "", dialect: str = "PostgreSQL",
+                 validate: bool = True) -> SQLAnswer:
     """
     Run the chain once. `structured` is a Runnable from models.structured_llm(SQLAnswer).
-    The SQL in the answer is passed through the old read-only guardrail: SQLValidationError propagates.
+    With validate=True the SQL is passed through the old read-only guardrail (SQLValidationError propagates).
+    The LangGraph pipeline uses validate=False because its validate_sql node runs that same guardrail plus the
+    RBAC checks, and it wants the raw SQL for the audit log even when it is refused.
     """
     chain = SQL_PROMPT | structured
     answer = chain.invoke({
@@ -99,5 +102,5 @@ def generate_sql(structured: Any, question: str, schema_text: str, examples_text
         answer = SQLAnswer(**answer)
     if answer is None or not (answer.sql or "").strip():
         raise SQLValidationError("The model returned no SQL.")
-    answer.sql = sanitize_and_validate_sql(answer.sql)
+    answer.sql = sanitize_and_validate_sql(answer.sql) if validate else answer.sql.strip()
     return answer

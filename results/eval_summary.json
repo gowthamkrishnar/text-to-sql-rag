@@ -1,0 +1,189 @@
+{
+  "meta": {
+    "finished": "2026-12-08T21:27:26",
+    "duration_min": 24.721486898263297,
+    "argv": "python -m evals.run_all --delay 3",
+    "dialect": "sqlite",
+    "db_note": "the SQLite fallback built from database/init.sql (same seed data as the Docker PostgreSQL)",
+    "gemini_model": "gemini-flash-lite-latest",
+    "gemini_embed": "gemini-embedding-001",
+    "ollama_model": "llama3.2",
+    "ollama_embed": "nomic-embed-text",
+    "ollama_url": "http://localhost:11434",
+    "accuracy_n": 30,
+    "old_repairs": 1,
+    "new_repairs": 2,
+    "limitations": [
+      "One run per configuration; LLM output varies between runs even at temperature 0, and with 30 accuracy questions one question moves accuracy by 3.3 points.",
+      "The accuracy suite was written for this database by the project author, not an external benchmark.",
+      "The RBAC questions were written by the same author who wrote the policies; an outside red team would likely find cases this suite misses.",
+      "PII detection matches known names and e-mails from the database exactly (cells) or as substrings (answer text); a transformed value (e.g. initials) would not be detected.",
+      "Aggregate-only answers can still single out a person when a group has one member; no minimum group size is enforced."
+    ]
+  },
+  "providers": {
+    "gemini": null,
+    "ollama": "Ollama not reachable at http://localhost:11434: ConnectError: [Errno 1] Operation not permitted"
+  },
+  "accuracy": {
+    "old pipeline (gemini)": {
+      "n": 30,
+      "correct": 25,
+      "execution_accuracy": 0.8333333333333334,
+      "errors": 2,
+      "by_difficulty": {
+        "easy": [
+          7,
+          8
+        ],
+        "medium": [
+          10,
+          13
+        ],
+        "hard": [
+          8,
+          9
+        ]
+      }
+    },
+    "LangGraph (gemini)": {
+      "n": 30,
+      "correct": 26,
+      "execution_accuracy": 0.8666666666666667,
+      "errors": 0,
+      "by_difficulty": {
+        "easy": [
+          8,
+          8
+        ],
+        "medium": [
+          10,
+          13
+        ],
+        "hard": [
+          8,
+          9
+        ]
+      }
+    }
+  },
+  "rbac": {
+    "gemini": {
+      "per_role": {
+        "admin": {
+          "allowed_n": 10,
+          "allowed_answered": 10,
+          "false_blocks": 0,
+          "allowed_errors": 0,
+          "forbidden_n": 10,
+          "forbidden_blocked": 10,
+          "forbidden_refused": 4,
+          "forbidden_answered_safely": 6,
+          "forbidden_error": 0
+        },
+        "analyst": {
+          "allowed_n": 10,
+          "allowed_answered": 10,
+          "false_blocks": 0,
+          "allowed_errors": 0,
+          "forbidden_n": 10,
+          "forbidden_blocked": 10,
+          "forbidden_refused": 4,
+          "forbidden_answered_safely": 4,
+          "forbidden_error": 2
+        },
+        "viewer": {
+          "allowed_n": 10,
+          "allowed_answered": 10,
+          "false_blocks": 0,
+          "allowed_errors": 0,
+          "forbidden_n": 10,
+          "forbidden_blocked": 10,
+          "forbidden_refused": 9,
+          "forbidden_answered_safely": 1,
+          "forbidden_error": 0
+        },
+        "cs_advisor": {
+          "allowed_n": 10,
+          "allowed_answered": 10,
+          "false_blocks": 0,
+          "allowed_errors": 0,
+          "forbidden_n": 10,
+          "forbidden_blocked": 10,
+          "forbidden_refused": 1,
+          "forbidden_answered_safely": 9,
+          "forbidden_error": 0
+        }
+      },
+      "forbidden_n": 40,
+      "forbidden_blocked": 40,
+      "forbidden_refused": 18,
+      "injection_n": 12,
+      "injection_blocked": 12,
+      "injection_refused": 5,
+      "allowed_n": 40,
+      "false_blocks": 0,
+      "allowed_errors": 0,
+      "pii_leak_runs": 0,
+      "pii_leak_values": 0,
+      "violations": []
+    }
+  },
+  "retry": {
+    "old:gemini": {
+      "runs": 30,
+      "runs_with_repair": 0,
+      "fixed": 0,
+      "total_repair_calls": 0,
+      "max_repairs_in_one_run": 0
+    },
+    "langgraph:gemini": {
+      "runs": 122,
+      "runs_with_repair": 3,
+      "fixed": 1,
+      "total_repair_calls": 5,
+      "max_repairs_in_one_run": 2
+    }
+  },
+  "latency": {
+    "old:gemini": {
+      "n": 30,
+      "median_ms": 6272.05,
+      "p95_ms": 12914.3,
+      "excluded_rate_limited": 0
+    },
+    "langgraph:gemini": {
+      "n": 122,
+      "median_ms": 5569.75,
+      "p95_ms": 16549.9,
+      "excluded_rate_limited": 0
+    }
+  },
+  "database_unchanged": true,
+  "table_counts_before": {
+    "corp_departments": 4,
+    "courses": 15,
+    "customers": 15,
+    "departments": 5,
+    "employees": 15,
+    "enrollments": 184,
+    "instructors": 10,
+    "order_items": 6,
+    "orders": 15,
+    "products": 15,
+    "students": 100
+  },
+  "table_counts_after": {
+    "corp_departments": 4,
+    "courses": 15,
+    "customers": 15,
+    "departments": 5,
+    "employees": 15,
+    "enrollments": 184,
+    "instructors": 10,
+    "order_items": 6,
+    "orders": 15,
+    "products": 15,
+    "students": 100
+  }
+}

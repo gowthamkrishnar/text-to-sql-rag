@@ -117,6 +117,7 @@ class TextToSQLAIService:
 
         self.model_name = llm.model
         ctx.meta["prompt_tokens"] = llm.prompt_tokens
+        ctx.meta["output_tokens"] = llm.output_tokens
         text_out = llm.text
 
         # 1. Check for any SQL block in Gemini output

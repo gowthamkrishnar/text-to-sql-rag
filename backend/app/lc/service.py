@@ -33,6 +33,8 @@ def make_deps(provider: Optional[str] = None, audit=True) -> GraphDeps:
         example_k=settings.LC_EXAMPLE_TOP_K,
         max_tables=settings.LC_MAX_TABLES,
         answer_with_llm=settings.LC_ANSWER_WITH_LLM,
+        retry_attempts=settings.LC_TRANSIENT_ATTEMPTS,
+        retry_backoff_s=settings.LC_TRANSIENT_BACKOFF_S,
     )
 
 

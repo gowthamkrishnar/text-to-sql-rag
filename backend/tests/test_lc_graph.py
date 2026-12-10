@@ -79,7 +79,8 @@ def make(conn, llm, tmp_path, fail_first=0, max_repairs=2):
     retriever = FakeRetriever()
     deps = GraphDeps(provider="fake", schema=SCHEMA, execute=make_executor(conn, fail_first),
                      structured_llm=llm.runnable(), retriever=retriever, audit=AuditLog(str(tmp_path / "a.db")),
-                     get_policy=POLICIES.get, max_repairs=max_repairs, write_dialect="sqlite")
+                     get_policy=POLICIES.get, max_repairs=max_repairs, write_dialect="sqlite",
+                     retry_backoff_s=0.001)
     return build_graph(deps), deps, retriever
 
 

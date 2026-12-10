@@ -30,6 +30,14 @@ A second pipeline now runs next to the original one (which is unchanged, so the 
   Enforced in four layers by deterministic code (never by the prompt): filtered retrieval, sqlglot syntax-tree
   checks, read-only execution with row filters, and output masking. Every request is written to an audit log.
 * **Demo login**: `X-API-Key` header mapped to users in `config/users.yaml` (keys come from `.env`).
+* **Cost and speed**: every `/ask` answer and audit record carries the model calls, input/output tokens, cost in
+  dollars (once `LLM_PRICE_INPUT_PER_1M` / `LLM_PRICE_OUTPUT_PER_1M` are set; no price is guessed) and the time of
+  each graph step.
+* **Retries for temporary failures**: LangGraph's `RetryPolicy` repeats a model or embedding call that hit a rate
+  limit, a 5xx or a timeout (3 attempts, growing waits). After that, retrieval falls back to all allowed tables and
+  a failed model call ends as an audited error. This is separate from the repair loop, which fixes wrong SQL.
+* **LangSmith tracing** (optional, `LC_TRACING=true` + `LANGSMITH_API_KEY`): each request is one trace with a run
+  per step and per model call. Result rows and the answer text are removed before anything is sent.
 
 Try it after `docker compose up` (put e.g. `DEMO_API_KEY_ANALYST=<16+ random characters>` in `.env` first):
 
@@ -134,7 +142,7 @@ If PostgreSQL is not reachable, the backend falls back to a local SQLite copy so
 
 ```bash
 cd backend
-PYTHONPATH=. python -m pytest -q        # 181 tests (+2 live-provider tests, skipped unless RUN_LIVE_TESTS=1)
+PYTHONPATH=. python -m pytest -q        # 207 tests (+2 live-provider tests, skipped unless RUN_LIVE_TESTS=1)
 cd ../frontend && npm run lint && npm run build
 ```
 
@@ -155,6 +163,8 @@ PYTHONPATH=. python benchmarks/run_benchmark.py                     # project ac
 ```
 
 ### LangGraph pipeline and RBAC evaluation
+
+Latest run with token counts, time per step and LangGraph retries: [`results/run_2026-12-10_tokens/EVAL_REPORT.md`](results/run_2026-12-10_tokens/EVAL_REPORT.md) (write a new run to its own folder with `--out`).
 
 ```bash
 backend/venv/bin/python -m evals.run_all            # from the repository root; about 20 minutes on the free Gemini tier
@@ -208,7 +218,7 @@ corp_departments are near-duplicates), and the paper discusses this openly.
 | `GET /api/rag/ablation` | Latest ablation results shown in the dashboard |
 | `GET/POST /api/rag/history-eval[/run]` | Re-run past queries with RAG on and off |
 | `GET/POST /api/benchmarks[/run]` | Benchmark results and runner |
-| `POST /ask` | LangGraph pipeline with RBAC; needs `X-API-Key`; returns decision, SQL, (masked) rows, answer, audit id |
+| `POST /ask` | LangGraph pipeline with RBAC; needs `X-API-Key`; returns decision, SQL, (masked) rows, answer, audit id, tokens and cost (`usage`, `llm_calls`), `step_ms`, `transient_errors` |
 | `GET /audit` | Recent audit records (admin key only) |
 | `GET /health` | Database, LLM provider and RBAC policy status |
 

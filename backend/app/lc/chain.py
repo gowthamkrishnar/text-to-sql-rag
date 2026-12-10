@@ -86,18 +86,29 @@ def repair_feedback(failed_sql: str, error: str) -> str:
 
 def generate_sql(structured: Any, question: str, schema_text: str, examples_text: str,
                  feedback: str = "", extra_rules: str = "", dialect: str = "PostgreSQL",
-                 validate: bool = True) -> SQLAnswer:
+                 validate: bool = True, usage_out: Optional[List[Dict[str, Any]]] = None,
+                 step: str = "generate_sql", config: Optional[Dict[str, Any]] = None) -> SQLAnswer:
     """
     Run the chain once. `structured` is a Runnable from models.structured_llm(SQLAnswer).
     With validate=True the SQL is passed through the old read-only guardrail (SQLValidationError propagates).
     The LangGraph pipeline uses validate=False because its validate_sql node runs that same guardrail plus the
     RBAC checks, and it wants the raw SQL for the audit log even when it is refused.
+    If `usage_out` is a list, one token-usage record for this call is appended to it (app/lc/usage.py).
     """
     chain = SQL_PROMPT | structured
     answer = chain.invoke({
         "dialect": dialect, "schema": schema_text, "examples": examples_text, "column_rule": COLUMN_RULE,
         "extra_rules": extra_rules, "question": question.strip(), "feedback": feedback,
-    })
+    }, config=config)
+    if isinstance(answer, dict) and "parsed" in answer and "raw" in answer:
+        # include_raw=True result: keep the token counts of the raw message, then use the parsed answer
+        if usage_out is not None:
+            from app.lc.usage import usage_from_message
+
+            usage_out.append(usage_from_message(answer["raw"], step))
+        if answer.get("parsing_error") is not None:
+            raise SQLValidationError(f"The model's answer could not be read: {str(answer['parsing_error'])[:200]}")
+        answer = answer["parsed"]
     if isinstance(answer, dict):  # some providers hand back a dict; normalise to the Pydantic model
         answer = SQLAnswer(**answer)
     if answer is None or not (answer.sql or "").strip():

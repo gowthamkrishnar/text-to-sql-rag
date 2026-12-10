@@ -14,6 +14,8 @@ from typing import Callable, Optional, Sequence
 
 import requests
 
+from app.lc.tracing import trace_old_gemini
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODELS = [
@@ -31,6 +33,7 @@ class LLMResult:
     model: str
     prompt_tokens: Optional[int]
     latency_ms: float
+    output_tokens: Optional[int] = None
 
 
 class LLMError(Exception):
@@ -42,6 +45,7 @@ class LLMError(Exception):
         self.detail = detail
 
 
+@trace_old_gemini  # LangSmith run when LC_TRACING=true; otherwise calls straight through
 def call_gemini(
     prompt: str,
     api_key: str,
@@ -83,6 +87,7 @@ def call_gemini(
                 model=model,
                 prompt_tokens=usage.get("promptTokenCount"),
                 latency_ms=round((time.perf_counter() - start) * 1000, 1),
+                output_tokens=usage.get("candidatesTokenCount"),
             )
 
         err_text = res.text[:300]

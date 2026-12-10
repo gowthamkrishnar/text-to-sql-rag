@@ -51,8 +51,43 @@ One line each: decision, then why.
 - Docker: `config/` is mounted read-only, the audit log goes to a named volume, the LangChain index to `backend/rag_store_lc`; Ollama is an optional Compose profile (`COMPOSE_PROFILES=ollama`, image pinned to `ollama/ollama:0.40.21`), and the backend can also reach an Ollama on the host via `host.docker.internal`.
 - Two live-provider tests exist but are skipped unless `RUN_LIVE_TESTS=1`, so `pytest` never needs a key or network.
 
+## Observability and resilience (LangSmith, tokens, LangGraph retries)
+- Tokens come from `with_structured_output(..., include_raw=True)`: the raw `AIMessage.usage_metadata` is the
+  provider's own count, so nothing is estimated. Test fakes without `include_raw` still work (fallback in `structured_llm`).
+- No prices are built in. `LLM_PRICE_INPUT_PER_1M` / `LLM_PRICE_OUTPUT_PER_1M` are empty by default, and cost is
+  `null` until they are set; one price pair is used for all Gemini fallback models (the per-call `model` is
+  recorded, so a per-model price table can be added later). Ollama counts as 0.
+- Embedding calls are not counted: the LangChain embedding classes do not report usage.
+- Old pipeline: tokens of the generation call only (prompt and output from Gemini's `usageMetadata`); its repair
+  call is not counted. The evaluation report says so.
+- Temporary failures use LangGraph's `RetryPolicy` (3 attempts, 2 s then 4 s, jitter) with `retry_on=is_transient`,
+  separate from `repair_sql`. Nodes re-raise only temporary errors; other errors are handled as before. After the
+  last attempt, node `error_handler`s return `Command(goto=...)` (the experiment showed a handler without `goto`
+  ends the run): retrieval falls back to all allowed tables, model calls end as audited errors.
+- Temporary failures are counted per request through a mutable dict in `config["configurable"]["run_stats"]`,
+  because a retried node's state update is discarded with the failed attempt.
+- Tracing uses our own switch `LC_TRACING` (not `LANGSMITH_TRACING`) and passes a `LangChainTracer` with a
+  redacting client in the run config; LangChain adds no default tracer when one is present. `rows` and `summary`
+  are replaced on inputs and outputs of every run. The optional LLM summary call is invoked with `callbacks=[]`
+  because its prompt contains rows. Tags/metadata carry role and provider, not the username.
+- The old pipeline's `call_gemini` is wrapped with `traceable` only when tracing is on; the traced function takes
+  just the prompt, so the API key (which is in the request URL) never enters a trace.
+- The token/cost evaluation was written to `results/run_2026-12-10_tokens/` with the new `--out` option, so the
+  first report in `results/` (and its numbers) stays as it was.
+- Findings of that run:
+  - Two questions ended as "Model call failed: RemoteProtocolError: Server disconnected". The retry check knew
+    `httpx`'s error classes but not `httpcore`'s (which are not subclasses), so these were not retried. Fixed
+    afterwards in `app/lc/retry.py` with a regression test; the run itself was not repeated, so its report shows
+    the two errors as they happened.
+  - The run took 529.8 min of wall-clock time instead of about 25. Two requests took 4,311 s and 325 s although
+    each model call has a 30 s timeout; the cause is not in the logs (most likely the machine slept during the run).
+    Medians are not affected; the LangGraph p95 (20.6 s) and the run time include these outliers.
+
 ## Blocked / TODO
 - Ollama was not evaluated: the Claude sandbox this was built in blocks connections to localhost (`[Errno 1] Operation not permitted` on 127.0.0.1:11434), so it could not be reached even if it was running. The code path is built and unit-tested (factory returns `ChatOllama`/`OllamaEmbeddings`); `results/EVAL_REPORT.md` says "not run" with this reason. To measure it: `ollama pull llama3.2 && ollama pull nomic-embed-text`, then `backend/venv/bin/python -m evals.run_all --providers ollama`.
 - PostgreSQL was not reachable from the sandbox for the same reason, so the evaluation ran on the SQLite fallback built from the same `database/init.sql` seed data. Re-run `python -m evals.run_all` with the Docker database up and `POSTGRES_SERVER=localhost` to get PostgreSQL numbers.
 - The Docker image was not rebuilt here (no Docker daemon access); `docker compose config` validates. Rebuild with `docker compose up --build`.
 - The Next.js dashboard does not call `/ask` yet; the new pipeline is API-only.
+- LangSmith was not connected to a real account here (no key in this environment); the redaction is tested
+  against a fake HTTP session. Set `LC_TRACING=true` and `LANGSMITH_API_KEY` to see real traces.
+- Cost numbers stay "not set" until prices are added to `.env`.

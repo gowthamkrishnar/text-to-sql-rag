@@ -65,13 +65,18 @@ def get_llm(provider: Optional[str] = None, temperature: Optional[float] = None)
 
 def structured_llm(schema: type, provider: Optional[str] = None, llm: Any = None):
     """
-    A Runnable that returns an instance of `schema` (a Pydantic model) instead of free text.
+    A Runnable that returns `schema` (a Pydantic model) instead of free text, together with the raw model message.
     Fallbacks are added per model AFTER with_structured_output, because a fallback wrapper itself has no
     with_structured_output method. Tests pass their own fake `llm`.
     """
     if llm is not None:
-        return llm.with_structured_output(schema)
-    runnables = [m.with_structured_output(schema) for m in get_chat_models(provider)]
+        try:
+            return llm.with_structured_output(schema, include_raw=True)
+        except TypeError:  # simple test fakes do not take include_raw
+            return llm.with_structured_output(schema)
+    # include_raw=True: the result is {"raw": AIMessage, "parsed": SQLAnswer, "parsing_error": ...}. The raw message
+    # carries usage_metadata (token counts), which plain structured output throws away (see app/lc/usage.py).
+    runnables = [m.with_structured_output(schema, include_raw=True) for m in get_chat_models(provider)]
     return runnables[0].with_fallbacks(runnables[1:]) if len(runnables) > 1 else runnables[0]
 
 

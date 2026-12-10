@@ -1,4 +1,6 @@
 import os
+from typing import Optional
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -73,6 +75,23 @@ class Settings(BaseSettings):
     LC_MAX_TABLES: int = 6
     LC_MAX_REPAIRS: int = 2                  # repair_sql retries in the graph (security failures are never retried)
     LC_ANSWER_WITH_LLM: bool = False         # False = template summary (no extra model call, no data sent for it)
+    # LangGraph RetryPolicy for TEMPORARY failures of a model/embedding call (rate limit, 5xx, timeout, connection).
+    # Separate from LC_MAX_REPAIRS: a retry repeats the same call; a repair asks the model to fix broken SQL.
+    LC_TRANSIENT_ATTEMPTS: int = 3           # attempts per step, including the first
+    LC_TRANSIENT_BACKOFF_S: float = 2.0      # wait before the 1st retry; doubles each time (max 20 s)
+
+    # --- Token cost. Prices in US dollars per 1 million tokens; copy them from the provider's pricing page.
+    # Left empty on purpose: no price is guessed. Empty = cost is reported as "not set". Ollama is always 0.
+    LLM_PRICE_INPUT_PER_1M: Optional[float] = None
+    LLM_PRICE_OUTPUT_PER_1M: Optional[float] = None
+
+    # --- LangSmith tracing of the LangGraph pipeline (and the old pipeline's Gemini call). Off by default.
+    # Result rows and answer text are removed from every trace before it is sent (app/lc/tracing.py).
+    # Use LC_TRACING, NOT LANGSMITH_TRACING: the latter turns on LangChain's own tracer without that redaction.
+    LC_TRACING: bool = False
+    LANGSMITH_API_KEY: str = ""
+    LANGSMITH_PROJECT: str = "text-to-sql-rag"
+    LANGSMITH_ENDPOINT: str = ""             # empty = LangSmith cloud default; set for EU or self-hosted
 
     # --- Role-based access control (see config/rbac_policies.yaml and config/users.yaml) ---
     RBAC_CONFIG_DIR: str = ""                # empty = auto-detect the repository's config/ folder

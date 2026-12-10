@@ -56,8 +56,9 @@ def ask(request: AskRequest, x_api_key: Optional[str] = Header(default=None)) ->
         graph = get_graph()
     except ProviderUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc))
-    state = run_question(graph, request.question, user.username, user.role)
-    return {"user": user.username, "role": user.role, "provider": current_provider(), **public_result(state)}
+    provider = current_provider()
+    state = run_question(graph, request.question, user.username, user.role, provider=provider)
+    return {"user": user.username, "role": user.role, "provider": provider, **public_result(state)}
 
 
 @router.get("/audit")
@@ -100,5 +101,8 @@ def health() -> Dict[str, Any]:
         "database": {"connected": db_ok, "dialect": engine.dialect.name},
         "llm_provider": {"name": provider, "ready": provider_problem is None, "problem": provider_problem},
         "rbac": {"roles": roles, "policy_error": policy_error, "enabled_demo_users": len(load_accounts())},
+        # Whether LangSmith tracing (with result rows removed) is on; never the key itself
+        "tracing": {"langsmith": bool(settings.LC_TRACING and settings.LANGSMITH_API_KEY),
+                    "project": settings.LANGSMITH_PROJECT if settings.LC_TRACING else None},
         "checked_in_ms": round((time.perf_counter() - t0) * 1000, 1),
     }

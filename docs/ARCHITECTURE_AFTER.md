@@ -47,7 +47,20 @@ graph TD;
 | `audit` | Writes one row per request (allowed, refused or error) to the audit log. | `app/security/audit.py` |
 
 The state is one `TypedDict` (`PipelineState`): every node reads it and returns only the keys it changes.
-`trace` and `repair_history` use an "append" reducer, so every visited node is recorded.
+`trace`, `repair_history`, `llm_usage` (tokens per model call) and `timings` (ms per step) use an "append"
+reducer, so every visited node and every model call is recorded.
+
+## Retries, cost and tracing
+
+* **Temporary failures** (429, 5xx, timeout): `retrieve_schema`, `generate_sql` and `repair_sql` have a LangGraph
+  `RetryPolicy` (`LC_TRANSIENT_ATTEMPTS = 3`, waits 2 s then 4 s) that retries only errors `app/lc/retry.py`
+  classifies as temporary. When every attempt fails, an error handler routes on with `Command(goto=...)`:
+  retrieval → `generate_sql` with all allowed tables; model calls → `audit` as an error.
+* **Tokens and cost**: `structured_llm` uses `include_raw=True`, so each call's `usage_metadata` is kept
+  (`app/lc/usage.py`). `audit` stores model calls, input/output tokens, cost (only with configured prices),
+  `step_ms` and `transient_errors`; `/ask` returns them as `usage`, `llm_calls`, `step_ms`.
+* **LangSmith** (`LC_TRACING=true`): `run_question` passes a tracer whose client removes `rows` and `summary`
+  from every run before sending (`app/lc/tracing.py`).
 
 ## Defence in depth: four RBAC layers
 
@@ -91,7 +104,7 @@ The old `/api/*` endpoints are unchanged (and, as before, unauthenticated: they 
 
 ```
 config/rbac_policies.yaml, config/users.yaml
-backend/app/lc/       models.py  retriever.py  chain.py  graph.py  service.py
+backend/app/lc/       models.py  retriever.py  chain.py  graph.py  service.py  retry.py  usage.py  tracing.py
 backend/app/security/ policy.py  permissions.py  sql_ast.py  row_filters.py  masking.py  auth.py  audit.py
 backend/app/api/ask.py (POST /ask, GET /audit, GET /health)
 evals/                run_all.py  rbac_cases.yaml  ...

@@ -148,6 +148,34 @@ mean asking the model to find another way around the rule."
 **Answer.** Then the user gets a clear refusal and can rephrase. Retrying would turn the model into a search
 for a query that passes the checker, which is exactly what an attacker wants. Failing closed is safer.
 
+### 6b. Retries for temporary failures (LangGraph `RetryPolicy`)
+
+**What it is.** A second, different kind of retry. When a model or embedding call fails *temporarily* (HTTP 429
+rate limit, 5xx, timeout, dropped connection), LangGraph runs the same step again: 3 attempts, waiting 2 s, then
+4 s (with jitter). If every attempt fails, an *error handler* decides what happens next: for `retrieve_schema` the
+graph continues with all of the role's tables and no examples; for `generate_sql`/`repair_sql` the request ends as
+an `error` that still goes through the audit node.
+
+**Why.** On the free Gemini tier, rate limits are common and usually clear within seconds. Before, one 429 failed
+the whole question. Repeating the call is cheap; asking the model to "repair" SQL that was never written would
+be wrong, so the two retries are kept apart.
+
+**Where.** `backend/app/lc/retry.py` → `is_transient()` (which errors count as temporary: status 408/429/5xx,
+timeouts, connection errors, and messages like `RESOURCE_EXHAUSTED`, also through `raise ... from` chains);
+`backend/app/lc/graph.py` → `RetryPolicy(...)` in `build_graph`, `_retrieval_failed`, `_model_failed`
+(error handlers that return `Command(goto=...)`); settings `LC_TRANSIENT_ATTEMPTS`, `LC_TRANSIENT_BACKOFF_S`.
+Gemini also falls back to two other models first (`with_fallbacks`), so LangGraph only sees an error when all
+three models failed.
+
+**Explain it in an interview.** "Two retry mechanisms for two different failures. A repair is a new question to
+the model: 'your SQL failed with this error, fix it'. A transient retry repeats the same call because the
+service was busy. Security refusals get neither. Each request counts its temporary failures, and the count is in
+the audit log."
+
+**Likely question.** *Why not retry every error three times?*
+**Answer.** A bad API key, an unknown model or a malformed request will fail the same way every time; retrying
+only adds latency and load. `is_transient` answers "could waiting help?", and only then does LangGraph retry.
+
 ---
 
 ## 7. RBAC: four layers (defence in depth)
@@ -247,6 +275,59 @@ it does not become a second copy of the sensitive data."
 **Likely question.** *Why not store the result rows for a full record?*
 **Answer.** Then the audit log would contain the same personal data the system is protecting, and anyone with
 log access would effectively have data access. Storing the SQL is enough to reconstruct what was read.
+
+### 10b. Tokens, cost and time per step
+
+**What it is.** Every audit row (and every `/ask` response) also has: number of model calls, input and output
+tokens, cost in dollars, milliseconds per graph step (`step_ms`), and how many temporary failures were retried.
+
+**How tokens are captured.** `with_structured_output(SQLAnswer, include_raw=True)` returns both the parsed answer
+and the raw `AIMessage`; the raw message's `usage_metadata` holds the token counts the provider reported. Plain
+structured output throws that message away. Each call (generation, each repair, the optional LLM summary) adds
+one record to `state["llm_usage"]` (an append reducer), so a repaired question shows 2-3 calls.
+
+**Cost.** Tokens × price. Prices are not built in, because they change and differ per model: set
+`LLM_PRICE_INPUT_PER_1M` and `LLM_PRICE_OUTPUT_PER_1M` in `.env`. Without them the cost is `null` ("not set"),
+never a guess. Ollama is 0 per call. Embedding calls are not counted (the embedding classes report no usage).
+
+**Time per step.** Each node is wrapped by `_timed()`, which adds `{"step", "ms"}` to `state["timings"]`; the
+audit node sums them per step. Typical result: retrieval (one embedding call) and generation (one model call)
+take almost all the time; validation, execution and masking take milliseconds.
+
+**Where.** `backend/app/lc/usage.py`; `graph.py` → `_timed`, `audit`; `chain.py` → `generate_sql(usage_out=...)`;
+`models.py` → `structured_llm`; new audit columns in `security/audit.py` (old audit files are upgraded with
+`ALTER TABLE ... ADD COLUMN`).
+
+**Likely question.** *Why record cost per request if the free tier costs nothing?*
+**Answer.** Because the same numbers decide whether the design is affordable at scale: tokens per question ×
+questions per day × price. They also show what the RAG layer saves: fewer tables in the prompt means fewer
+input tokens on every call.
+
+### 10c. LangSmith tracing
+
+**What it is.** LangSmith is LangChain's hosted tracing service. With `LC_TRACING=true` and `LANGSMITH_API_KEY`
+set, each `/ask` request becomes one trace: a run per graph step and per model call, each with its latency, the
+model runs with token counts, tagged with role and provider. The old pipeline's Gemini call is traced into the
+same project (`gemini (old pipeline)`), so the two pipelines can be compared side by side.
+
+**The privacy problem and the fix.** The `execute_sql` step holds the result rows *before* masking. Traced as-is,
+names and e-mails would be copied to LangSmith's servers. The LangSmith client is created with
+`hide_inputs=redact, hide_outputs=redact`: `redact()` replaces every `rows` and `summary` value with
+"[N rows hidden]" in every run. The optional LLM summary call (whose prompt contains rows) runs with
+`callbacks=[]`, so it is not traced at all. A test runs the real graph with a fake HTTP session and checks that no
+name or e-mail is in anything that would be sent, and that the old pipeline's trace never contains the API key.
+
+**Why our own switch.** `LANGSMITH_TRACING=true` would make LangChain attach its *own* tracer (without our
+redaction) to every call. We pass our tracer in the run config instead; LangChain then adds no second one.
+
+**Where.** `backend/app/lc/tracing.py` → `enabled`, `redact`, `get_client`, `run_config`, `trace_old_gemini`;
+`graph.py` → `run_question` (passes the config); `services/llm_client.py` (decorated `call_gemini`).
+
+**Likely question.** *What still goes to LangSmith?*
+**Answer.** The question, the schema text, the retrieved examples and the generated SQL; that is what makes a
+trace useful. If even that is too much (for example questions that contain personal data), leave tracing off
+or self-host LangSmith (`LANGSMITH_ENDPOINT`); the audit log and `/ask` response have the same token and timing
+numbers locally.
 
 ---
 

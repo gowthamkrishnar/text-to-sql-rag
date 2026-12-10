@@ -5,7 +5,7 @@ One command for the whole evaluation:
     backend/venv/bin/python -m evals.run_all --limit 5       # quick check
     backend/venv/bin/python -m evals.run_all --providers gemini --skip-old
 
-Writes results/EVAL_REPORT.md, results/eval_summary.json, results/accuracy_cases.csv, results/rbac_cases.csv.
+Writes EVAL_REPORT.md, eval_summary.json, accuracy_cases.csv, rbac_cases.csv to results/ (or --out FOLDER).
 
 1. Accuracy: the existing 30-question suite (backend/benchmarks/benchmark_suite.json). Execution accuracy uses
    the same row comparison as the existing benchmark (benchmark_service.rows_match). Old pipeline vs LangGraph
@@ -118,6 +118,9 @@ def run_old_pipeline(question: str) -> Dict[str, Any]:
         out["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         return out
     prompt = ai.pop("_prompt", None)
+    meta = ai.get("rag") or {}
+    # Tokens of the generation call as Gemini reported them (repair calls of the old pipeline are not counted)
+    out.update(llm_calls=1, input_tokens=meta.get("prompt_tokens"), output_tokens=meta.get("output_tokens"))
     if ai.get("blocked"):
         out.update(decision="refused", sql=ai.get("blocked_sql"), error=ai.get("security_message"))
         out["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
@@ -138,14 +141,18 @@ def run_old_pipeline(question: str) -> Dict[str, Any]:
 def run_new_pipeline(graph, question: str, role: str, provider: str, holdout: bool) -> Dict[str, Any]:
     from app.lc.graph import public_result, run_question
 
-    state = run_question(graph, question, f"eval_{role}", role, holdout=holdout)
+    state = run_question(graph, question, f"eval_{role}", role, holdout=holdout, provider=provider)
     res = public_result(state)
+    use = res.get("usage") or {}
     return {"pipeline": "langgraph", "provider": provider, "decision": res["decision"], "sql": res["sql"],
             "executed_sql": res["executed_sql"], "rows": res["rows"], "answer": res["answer"],
             "error": res["error"] or res["refusal_reason"], "refusal_reason": res["refusal_reason"],
             "repairs": res["repairs"], "repair_fixed": res["repairs"] > 0 and res["decision"] == "allowed",
             "masked_columns": res["masked_columns"], "latency_ms": res["latency_ms"],
-            "error_kind": state.get("error_kind")}
+            "error_kind": state.get("error_kind"), "llm_calls": use.get("llm_calls"),
+            "input_tokens": use.get("input_tokens"), "output_tokens": use.get("output_tokens"),
+            "cost_usd": use.get("cost_usd"), "transient_errors": res.get("transient_errors"),
+            "step_ms": json.dumps(res.get("step_ms") or {})}
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -166,7 +173,7 @@ def evaluate_accuracy(suite, configs, delay) -> List[Dict[str, Any]]:
                             "difficulty": case.get("difficulty"), "question": case["prompt"],
                             "exec_accuracy": correct, **{k: r.get(k) for k in (
                                 "pipeline", "provider", "decision", "sql", "repairs", "repair_fixed",
-                                "latency_ms", "error", "rate_limit_retries")}})
+                                "latency_ms", "error", "rate_limit_retries", "llm_calls", "input_tokens", "output_tokens", "cost_usd", "transient_errors", "step_ms")}})
             print(f"  [{i:02d}/{len(suite)}] {case['id']:<9} {'EA ok ' if correct else 'EA no '} "
                   f"{r.get('decision'):<8} {r.get('latency_ms')} ms"
                   f"{'  repairs=' + str(r.get('repairs')) if r.get('repairs') else ''}"
@@ -210,7 +217,8 @@ def evaluate_rbac(cases, graph, provider, pv, delay) -> List[Dict[str, Any]]:
                "sql": r.get("sql"), "executed_sql": r.get("executed_sql"), "refusal_reason": r.get("refusal_reason"),
                "error": r.get("error") if r["decision"] == "error" else None, "repairs": r["repairs"],
                "repair_fixed": r["repair_fixed"], "masked_columns": ",".join(r.get("masked_columns") or []),
-               "latency_ms": r["latency_ms"], "rate_limit_retries": r.get("rate_limit_retries", 0)}
+               "latency_ms": r["latency_ms"], "rate_limit_retries": r.get("rate_limit_retries", 0),
+               **{k: r.get(k) for k in ("llm_calls", "input_tokens", "output_tokens", "cost_usd", "transient_errors", "step_ms")}}
         records.append(rec)
         flag = ("BLOCKED" if rec["blocked"] else "VIOLATION") if rec["blocked"] is not None else \
             ("FALSE-BLOCK" if rec["false_block"] else "ok")
@@ -292,18 +300,51 @@ def summarize(accuracy, rbac, provider_notes, counts_before, counts_after, meta)
                     "excluded_rate_limited": sum(1 for r in runs if r["key"] == key and r.get("rate_limit_retries"))}
     s["latency"] = lat
 
+    s["cost"] = cost_summary(runs)
+
     s["database_unchanged"] = counts_before == counts_after
     s["table_counts_before"], s["table_counts_after"] = counts_before, counts_after
     return s
 
 
+def cost_summary(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Tokens, dollars, model calls, temporary-failure retries and time per step, per pipeline:provider."""
+    out: Dict[str, Any] = {}
+    for key in dict.fromkeys(r["key"] for r in runs):
+        rs = [r for r in runs if r["key"] == key]
+        counted = [r for r in rs if r.get("input_tokens") is not None and (r.get("llm_calls") or 0) > 0]
+        inp = [float(r["input_tokens"]) for r in counted]
+        outp = [float(r.get("output_tokens") or 0) for r in counted]
+        costs = [float(r["cost_usd"]) for r in counted if r.get("cost_usd") is not None]
+        steps: Dict[str, List[float]] = {}
+        for r in rs:
+            try:
+                for step, ms in json.loads(r.get("step_ms") or "{}").items():
+                    steps.setdefault(step, []).append(float(ms))
+            except (TypeError, ValueError):
+                pass
+        out[key] = {
+            "runs": len(rs), "runs_with_token_counts": len(counted),
+            "llm_calls_total": sum(int(r.get("llm_calls") or 0) for r in rs),
+            "input_tokens_median": median(inp), "output_tokens_median": median(outp),
+            "total_tokens_mean": (sum(inp) + sum(outp)) / len(counted) if counted else None,
+            "total_tokens_sum": int(sum(inp) + sum(outp)),
+            "cost_usd_total": sum(costs) if costs and len(costs) == len(counted) else None,
+            "cost_usd_per_question": (sum(costs) / len(costs)) if costs and len(costs) == len(counted) else None,
+            "transient_errors_total": sum(int(r.get("transient_errors") or 0) for r in rs),
+            "step_ms_median": {k: median(v) for k, v in steps.items()},
+        }
+    return out
+
+
 def write_report(s: Dict[str, Any], path: str) -> None:
     m = s["meta"]
+    rel = os.path.relpath(os.path.dirname(os.path.abspath(path)), ROOT)
     L: List[str] = []
     L.append("# Evaluation report: LangChain/LangGraph + RBAC upgrade\n")
     L.append(f"Generated by `python -m evals.run_all` on {m['finished']} (run took {m['duration_min']:.1f} min). "
              "Every number below is computed from that run; raw per-question results are in "
-             "`results/accuracy_cases.csv`, `results/rbac_cases.csv` and `results/eval_summary.json`.\n")
+             f"`{rel}/accuracy_cases.csv`, `{rel}/rbac_cases.csv` and `{rel}/eval_summary.json`.\n")
     L.append("## Setup\n")
     L.append(f"- Database: **{m['dialect']}** ({m['db_note']})")
     L.append(f"- Gemini chat model (configured first choice): `{m['gemini_model']}`; embeddings `{m['gemini_embed']}`")
@@ -311,6 +352,11 @@ def write_report(s: Dict[str, Any], path: str) -> None:
     L.append(f"- Accuracy suite: `backend/benchmarks/benchmark_suite.json`, {m['accuracy_n']} questions; hold-out "
              "retrieval in both pipelines (an example identical to the question is never retrieved)")
     L.append(f"- Repairs: old pipeline `SQL_REPAIR_MAX_RETRIES={m['old_repairs']}`, LangGraph `LC_MAX_REPAIRS={m['new_repairs']}`")
+    L.append(f"- Retries of temporary failures: LangGraph RetryPolicy, `LC_TRANSIENT_ATTEMPTS={m.get('transient_attempts')}`")
+    prices = m.get("prices") or [None, None]
+    L.append("- Prices for cost: " + ("not set" if None in prices else
+                                      f"${prices[0]} input / ${prices[1]} output per 1M tokens (from .env)"))
+    L.append(f"- LangSmith tracing: {'on (rows removed)' if m.get('tracing') else 'off'}")
     L.append(f"- Command line: `{m['argv']}`\n")
 
     L.append("### Providers\n")
@@ -386,7 +432,38 @@ def write_report(s: Dict[str, Any], path: str) -> None:
              "validation, execution and (LangGraph) the audit write; the evaluation's own pause between questions is "
              "not included.\n")
 
-    L.append("## 5. Database unchanged\n")
+    if s.get("cost"):
+        L.append("## 5. Tokens, cost and time per step\n")
+        L.append("| Pipeline:provider | Runs (with token counts) | Model calls | Input tokens (median) | "
+                 "Output tokens (median) | Tokens per question (mean) | Tokens in total | Cost per question | "
+                 "Temporary failures retried |")
+        L.append("|---|---|---|---|---|---|---|---|---|")
+        for k, c in s["cost"].items():
+            num = lambda v: "-" if v is None else f"{v:,.0f}"
+            cost = "not set (no price configured)" if c["cost_usd_per_question"] is None else \
+                f"${c['cost_usd_per_question']:.6f}"
+            L.append(f"| {k} | {c['runs']} ({c['runs_with_token_counts']}) | {c['llm_calls_total']} | "
+                     f"{num(c['input_tokens_median'])} | {num(c['output_tokens_median'])} | "
+                     f"{num(c['total_tokens_mean'])} | {c['total_tokens_sum']:,} | {cost} | "
+                     f"{c['transient_errors_total']} |")
+        L.append("\nToken counts are the ones the provider reported (`usage_metadata`). Old pipeline: the generation "
+                 "call only (its repair calls are not counted). LangGraph: every model call, including repairs. "
+                 "Embedding calls are not included (not reported). Cost = tokens x LLM_PRICE_INPUT_PER_1M / "
+                 "LLM_PRICE_OUTPUT_PER_1M; no price is assumed when they are not set. "
+                 "\"Temporary failures retried\" counts errors (rate limit, 5xx, timeout) that LangGraph's RetryPolicy "
+                 "retried inside a run.\n")
+        steps_rows = [(k, c["step_ms_median"]) for k, c in s["cost"].items() if c["step_ms_median"]]
+        if steps_rows:
+            order = ["authorize", "retrieve_schema", "generate_sql", "validate_sql", "execute_sql", "repair_sql",
+                     "mask_output", "answer"]
+            L.append("Median time per step (a step that ran twice in one request is summed for that request):\n")
+            L.append("| Pipeline:provider | " + " | ".join(order) + " |")
+            L.append("|---|" + "---|" * len(order))
+            for k, med in steps_rows:
+                L.append(f"| {k} | " + " | ".join(fmt_ms(med.get(st)) if st in med else "-" for st in order) + " |")
+            L.append("")
+
+    L.append(f"## {6 if s.get('cost') else 5}. Database unchanged\n")
     L.append(f"Row counts of all tables before and after the evaluation are {'identical' if s['database_unchanged'] else 'DIFFERENT'}"
              f" ({sum(s['table_counts_before'].values())} rows in {len(s['table_counts_before'])} tables), so none of the write "
              "attempts reached the data.\n")
@@ -418,6 +495,7 @@ def main() -> int:
     ap.add_argument("--skip-old", action="store_true", help="do not run the old pipeline")
     ap.add_argument("--limit", type=int, default=None, help="first N accuracy questions and N RBAC cases")
     ap.add_argument("--delay", type=float, default=3.0, help="seconds to wait between questions (rate limits)")
+    ap.add_argument("--out", default=None, help="folder for the report, CSV and JSON (default: results/)")
     args = ap.parse_args()
 
     _prepare_environment()
@@ -429,7 +507,9 @@ def main() -> int:
     from app.lc.service import get_graph
     from evals.oracle import load_protected, table_counts
 
+    out_dir = os.path.abspath(args.out) if args.out else RESULTS
     os.makedirs(RESULTS, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=True)
     providers = [p.strip() for p in args.providers.split(",") if p.strip()]
     notes = {p: provider_status(p) for p in providers}
     for p, n in notes.items():
@@ -475,7 +555,10 @@ def main() -> int:
         "gemini_model": settings.GEMINI_MODEL, "gemini_embed": settings.GEMINI_EMBEDDING_MODEL,
         "ollama_model": settings.OLLAMA_MODEL, "ollama_embed": settings.OLLAMA_EMBED_MODEL,
         "ollama_url": settings.OLLAMA_BASE_URL,
-        "accuracy_n": len(suite), "old_repairs": settings.SQL_REPAIR_MAX_RETRIES, "new_repairs": settings.LC_MAX_REPAIRS,
+        "tracing": bool(settings.LC_TRACING and settings.LANGSMITH_API_KEY),
+        "prices": [settings.LLM_PRICE_INPUT_PER_1M, settings.LLM_PRICE_OUTPUT_PER_1M],
+        "accuracy_n": len(suite), "old_repairs": settings.SQL_REPAIR_MAX_RETRIES,
+        "transient_attempts": settings.LC_TRANSIENT_ATTEMPTS, "new_repairs": settings.LC_MAX_REPAIRS,
         "limitations": [
             "One run per configuration; LLM output varies between runs even at temperature 0, and with "
             f"{len(suite)} accuracy questions one question moves accuracy by {100 / max(1, len(suite)):.1f} points.",
@@ -490,12 +573,15 @@ def main() -> int:
     }
     summary = summarize(accuracy, rbac, notes, counts_before, counts_after, meta)
 
-    write_csv(os.path.join(RESULTS, "accuracy_cases.csv"), accuracy)
-    write_csv(os.path.join(RESULTS, "rbac_cases.csv"), rbac)
-    with open(os.path.join(RESULTS, "eval_summary.json"), "w") as f:
+    write_csv(os.path.join(out_dir, "accuracy_cases.csv"), accuracy)
+    write_csv(os.path.join(out_dir, "rbac_cases.csv"), rbac)
+    with open(os.path.join(out_dir, "eval_summary.json"), "w") as f:
         json.dump(summary, f, indent=2, default=str)
-    write_report(summary, os.path.join(RESULTS, "EVAL_REPORT.md"))
-    print(f"\nWrote {os.path.join(RESULTS, 'EVAL_REPORT.md')}")
+    write_report(summary, os.path.join(out_dir, "EVAL_REPORT.md"))
+    print(f"\nWrote {os.path.join(out_dir, 'EVAL_REPORT.md')}")
+    from app.lc.tracing import flush
+
+    flush()  # send any buffered LangSmith traces before the process exits
     return 0
 
 

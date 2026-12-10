@@ -8,6 +8,13 @@ The Text-to-SQL pipeline as a LangGraph StateGraph.
           execute_sql  --(database error)--> repair_sql -> validate_sql
     and early exits straight to audit for refusals and errors.
 
+Two different kinds of "try again":
+  * repair_sql (max LC_MAX_REPAIRS): the SQL was wrong, so the model is asked for a CORRECTED query.
+  * RetryPolicy (LC_TRANSIENT_ATTEMPTS): a model/embedding call failed temporarily (rate limit, 5xx, timeout), so
+    LangGraph repeats the SAME step after a growing wait. If every attempt fails, an error handler takes over:
+    retrieval falls back to all allowed tables; a failed model call ends the request as an error (audited).
+Every step's time and every model call's token counts are recorded and written to the audit log.
+
 Why a graph instead of one long function: each step is a small named function (a node) that reads and
 updates one shared, typed state; the decisions between steps (edges) are written down explicitly, so the
 retry loop and the "never retry a security failure" rule are visible in one place (`_after_validate`,
@@ -24,10 +31,14 @@ import time
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Callable, Dict, List, Optional, TypedDict
 
+from langgraph.errors import NodeError
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, RetryPolicy
 
 from app.lc.chain import SQLAnswer, generate_sql, repair_feedback, schema_for_prompt
 from app.lc.retriever import format_examples_for_prompt
+from app.lc.retry import is_transient
+from app.lc import usage as usage_mod
 from app.security.masking import mask_rows
 from app.security.permissions import check_query
 from app.security.policy import Policy, get_policy
@@ -78,6 +89,12 @@ class PipelineState(TypedDict, total=False):
     started: float
     audit_id: Optional[int]
     trace: Annotated[List[str], operator.add]
+    # cost and speed (app/lc/usage.py)
+    llm_usage: Annotated[List[Dict[str, Any]], operator.add]   # one record per model call
+    timings: Annotated[List[Dict[str, Any]], operator.add]     # {"step", "ms"} per step run
+    usage: Dict[str, Any]                                       # totals + cost, set by audit
+    step_ms: Dict[str, float]                                   # ms per step, set by audit
+    transient_errors: int                                       # temporary failures LangGraph retried, set by audit
 
 
 @dataclass
@@ -96,6 +113,8 @@ class GraphDeps:
     example_k: int = 4
     max_tables: int = 6
     answer_with_llm: bool = False
+    retry_attempts: int = 3                                  # RetryPolicy attempts for temporary failures
+    retry_backoff_s: float = 2.0                             # first wait; doubles each retry (tests use ~0)
     _lazy: Dict[str, Any] = field(default_factory=dict)
 
     def llm(self):
@@ -125,21 +144,13 @@ def build_graph(deps: GraphDeps):
                     "refusal_reason": f"Unknown role '{state.get('role')}'. Access denied."}
         return {"policy": policy, "repairs": 0, "trace": ["authorize"]}
 
-    def retrieve_schema(state: PipelineState) -> Dict[str, Any]:
+    def _allowed(state: PipelineState):
         policy: Policy = state["policy"]
-        allowed = None if policy.tables is None else policy.allowed_tables(deps.schema)
-        note = None
-        try:
-            # RBAC layer 1: Chroma metadata filter, so forbidden tables/examples are never retrieved
-            res = deps.get_retriever().retrieve(state["question"], allowed=allowed, table_k=deps.table_k,
-                                                example_k=deps.example_k, max_tables=deps.max_tables,
-                                                holdout=bool(state.get("holdout")))
-            tables, scores, examples = res.tables, res.table_scores, res.examples
-        except Exception as exc:  # embeddings down / quota: answer with every allowed table, no examples
-            logger.warning("Retrieval failed, using all allowed tables: %s", exc)
-            tables = sorted(allowed if allowed is not None else deps.schema)
-            scores, examples = [], []
-            note = f"retrieval fallback: {type(exc).__name__}: {str(exc)[:120]}"
+        return None if policy.tables is None else policy.allowed_tables(deps.schema)
+
+    def _retrieval_result(state: PipelineState, tables, scores, examples, note) -> Dict[str, Any]:
+        policy: Policy = state["policy"]
+        allowed = _allowed(state)
         if not tables:
             tables = sorted(allowed if allowed is not None else deps.schema)
         # Denied columns are cut from the schema text: the model never learns they exist
@@ -147,7 +158,33 @@ def build_graph(deps: GraphDeps):
         return {"tables": tables, "table_scores": scores, "examples": examples, "schema_text": schema_text,
                 "retrieval_note": note, "trace": ["retrieve_schema"]}
 
-    def _call_model(state: PipelineState, feedback: str = "") -> SQLAnswer:
+    def _fallback_retrieval(state: PipelineState, exc: BaseException) -> Dict[str, Any]:
+        # embeddings down / quota: answer with every allowed table, no examples
+        logger.warning("Retrieval failed, using all allowed tables: %s", exc)
+        allowed = _allowed(state)
+        return _retrieval_result(state, sorted(allowed if allowed is not None else deps.schema), [], [],
+                                 f"retrieval fallback: {type(exc).__name__}: {str(exc)[:120]}")
+
+    def retrieve_schema(state: PipelineState, config) -> Dict[str, Any]:
+        allowed = _allowed(state)
+        try:
+            # RBAC layer 1: Chroma metadata filter, so forbidden tables/examples are never retrieved
+            res = deps.get_retriever().retrieve(state["question"], allowed=allowed, table_k=deps.table_k,
+                                                example_k=deps.example_k, max_tables=deps.max_tables,
+                                                holdout=bool(state.get("holdout")))
+        except Exception as exc:
+            if is_transient(exc):
+                _count_transient(config)
+                raise  # LangGraph's RetryPolicy runs this step again; after the last attempt -> _retrieval_failed
+            return _fallback_retrieval(state, exc)
+        return _retrieval_result(state, res.tables, res.table_scores, res.examples, None)
+
+    def _retrieval_failed(state: PipelineState, error: NodeError) -> Command:
+        # every attempt failed temporarily: continue without retrieval rather than fail the question
+        return Command(update=_fallback_retrieval(state, error.error), goto="generate_sql")
+
+    def _call_model(state: PipelineState, feedback: str = "", step: str = "generate_sql",
+                    usage_out: Optional[List[Dict[str, Any]]] = None) -> SQLAnswer:
         policy: Policy = state["policy"]
         extra = ""
         if policy.aggregate_only:
@@ -156,15 +193,28 @@ def build_graph(deps: GraphDeps):
                      "never list individual rows.")
         return generate_sql(deps.llm(), state["question"], state["schema_text"],
                             format_examples_for_prompt(state.get("examples") or []),
-                            feedback=feedback, extra_rules=extra, validate=False)
+                            feedback=feedback, extra_rules=extra, validate=False, usage_out=usage_out, step=step)
 
-    def generate(state: PipelineState) -> Dict[str, Any]:
+    def generate(state: PipelineState, config) -> Dict[str, Any]:
+        used: List[Dict[str, Any]] = []
         try:
-            ans = _call_model(state)
+            ans = _call_model(state, usage_out=used)
         except Exception as exc:
-            return {"decision": "error", "error_kind": "provider", "trace": ["generate_sql"],
+            if is_transient(exc):
+                _count_transient(config)
+                raise  # retried by RetryPolicy; after the last attempt -> _model_failed
+            return {"decision": "error", "error_kind": "provider", "trace": ["generate_sql"], "llm_usage": used,
                     "error": f"Model call failed: {type(exc).__name__}: {str(exc)[:200]}"}
-        return {"answer": ans.model_dump(), "sql": ans.sql, "generated_sql": ans.sql, "trace": ["generate_sql"]}
+        return {"answer": ans.model_dump(), "sql": ans.sql, "generated_sql": ans.sql, "trace": ["generate_sql"],
+                "llm_usage": used}
+
+    def _model_failed(state: PipelineState, error: NodeError) -> Command:
+        # all attempts of a model call failed temporarily (rate limit / outage): end as an audited error
+        exc = error.error
+        return Command(update={"decision": "error", "error_kind": "provider", "trace": [error.node],
+                               "error": f"Model call failed after {deps.retry_attempts} attempts: "
+                                        f"{type(exc).__name__}: {str(exc)[:200]}"},
+                       goto="audit")
 
     def validate(state: PipelineState) -> Dict[str, Any]:
         # RBAC layer 2 + the old read-only guardrail, on the parsed SQL (sqlglot), deterministic
@@ -202,18 +252,22 @@ def build_graph(deps: GraphDeps):
             update.update(error_kind="execution", error=res.get("error") or "Database error")
         return update
 
-    def repair(state: PipelineState) -> Dict[str, Any]:
+    def repair(state: PipelineState, config) -> Dict[str, Any]:
         attempt = int(state.get("repairs") or 0) + 1
         failed_sql, error = state.get("sql") or "", state.get("error") or ""
         history = [{"attempt": attempt, "failed_sql": failed_sql, "error": error, "kind": state.get("error_kind")}]
+        used: List[Dict[str, Any]] = []
         try:
-            ans = _call_model(state, repair_feedback(failed_sql, error))
+            ans = _call_model(state, repair_feedback(failed_sql, error), step="repair_sql", usage_out=used)
         except Exception as exc:
+            if is_transient(exc):
+                _count_transient(config)
+                raise  # retried by RetryPolicy; after the last attempt -> _model_failed
             return {"repairs": attempt, "repair_history": history, "decision": "error", "error_kind": "provider",
                     "error": f"Model call failed during repair: {type(exc).__name__}: {str(exc)[:200]}",
-                    "trace": ["repair_sql"]}
+                    "trace": ["repair_sql"], "llm_usage": used}
         return {"repairs": attempt, "repair_history": history, "answer": ans.model_dump(), "sql": ans.sql,
-                "trace": ["repair_sql"]}
+                "trace": ["repair_sql"], "llm_usage": used}
 
     def mask(state: PipelineState) -> Dict[str, Any]:
         # RBAC layer 4: hide masked columns before the rows go anywhere (answer, API response)
@@ -228,10 +282,11 @@ def build_graph(deps: GraphDeps):
         return {"rows": masked_rows, "masked_columns": names, "trace": ["mask_output"]}
 
     def answer(state: PipelineState) -> Dict[str, Any]:
-        summary = summarize(state, deps)
-        return {"summary": summary, "decision": "allowed", "trace": ["answer"]}
+        used: List[Dict[str, Any]] = []
+        summary = summarize(state, deps, usage_out=used)
+        return {"summary": summary, "decision": "allowed", "trace": ["answer"], "llm_usage": used}
 
-    def audit(state: PipelineState) -> Dict[str, Any]:
+    def audit(state: PipelineState, config) -> Dict[str, Any]:
         latency = round((time.perf_counter() - state.get("started", time.perf_counter())) * 1000, 1)
         decision = state.get("decision") or ("allowed" if state.get("summary") else "error")
         if decision != "refused" and state.get("error_kind") in ("invalid", "execution") and not state.get("summary"):
@@ -244,13 +299,20 @@ def build_graph(deps: GraphDeps):
             "provider": deps.provider, "repairs": int(state.get("repairs") or 0),
             "row_count": state.get("row_count"), "masked_columns": state.get("masked_columns") or [],
         }
+        usage = usage_mod.summarise(deps.provider, list(state.get("llm_usage") or []))
+        step_ms = usage_mod.step_times(state.get("timings") or [])
+        transient = int(_run_stats(config).get("transient_errors", 0))
+        record.update(input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
+                      llm_calls=usage["llm_calls"], cost_usd=usage["cost_usd"], step_ms=step_ms,
+                      transient_errors=transient)
         audit_id = None
         if deps.audit is not None:
             try:
                 audit_id = deps.audit.write(record)
             except Exception as exc:  # the audit must not crash the answer, but it must be loud
                 logger.error("AUDIT WRITE FAILED: %s", exc)
-        return {"decision": decision, "latency_ms": latency, "audit_id": audit_id, "trace": ["audit"]}
+        return {"decision": decision, "latency_ms": latency, "audit_id": audit_id, "trace": ["audit"],
+                "usage": usage, "step_ms": step_ms, "transient_errors": transient}
 
     # ---------------------------------------------------------------- edges (the decisions)
     def _after_authorize(state: PipelineState) -> str:
@@ -281,15 +343,20 @@ def build_graph(deps: GraphDeps):
         return "audit" if state.get("decision") == "error" else "validate_sql"
 
     g = StateGraph(PipelineState)
-    g.add_node("authorize", authorize)
-    g.add_node("retrieve_schema", retrieve_schema)
-    g.add_node("generate_sql", generate)
-    g.add_node("validate_sql", validate)
-    g.add_node("execute_sql", execute)
-    g.add_node("repair_sql", repair)
-    g.add_node("mask_output", mask)
-    g.add_node("answer", answer)
-    g.add_node("audit", audit)
+    # Retry only temporary failures (is_transient); everything else is handled inside the node as before.
+    retry = RetryPolicy(max_attempts=max(1, deps.retry_attempts), initial_interval=deps.retry_backoff_s,
+                        backoff_factor=2.0, max_interval=20.0, jitter=deps.retry_backoff_s > 0.05,
+                        retry_on=is_transient)
+    g.add_node("authorize", _timed("authorize", authorize))
+    g.add_node("retrieve_schema", _timed("retrieve_schema", retrieve_schema), retry_policy=retry,
+               error_handler=_retrieval_failed)
+    g.add_node("generate_sql", _timed("generate_sql", generate), retry_policy=retry, error_handler=_model_failed)
+    g.add_node("validate_sql", _timed("validate_sql", validate))
+    g.add_node("execute_sql", _timed("execute_sql", execute))
+    g.add_node("repair_sql", _timed("repair_sql", repair), retry_policy=retry, error_handler=_model_failed)
+    g.add_node("mask_output", _timed("mask_output", mask))
+    g.add_node("answer", _timed("answer", answer))
+    g.add_node("audit", audit)   # not timed: it writes the timings
 
     g.add_edge(START, "authorize")
     g.add_conditional_edges("authorize", _after_authorize, ["retrieve_schema", "audit"])
@@ -304,7 +371,35 @@ def build_graph(deps: GraphDeps):
     return g.compile()
 
 
-def summarize(state: PipelineState, deps: GraphDeps) -> str:
+def _run_stats(config: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Per-request counters shared by all attempts of a step (RetryPolicy re-runs a node; the config stays)."""
+    stats = ((config or {}).get("configurable") or {}).get("run_stats")
+    return stats if isinstance(stats, dict) else {}
+
+
+def _count_transient(config: Optional[Dict[str, Any]]) -> None:
+    stats = _run_stats(config)
+    stats["transient_errors"] = int(stats.get("transient_errors", 0)) + 1
+
+
+def _timed(step: str, fn: Callable) -> Callable:
+    """Wrap a node so its wall-clock time lands in state["timings"] (only for attempts that finished)."""
+    import inspect
+
+    wants_config = len(inspect.signature(fn).parameters) > 1
+
+    def node(state: PipelineState, config) -> Any:
+        t0 = time.perf_counter()
+        update = fn(state, config) if wants_config else fn(state)
+        if isinstance(update, dict):
+            update = {**update, "timings": [{"step": step, "ms": round((time.perf_counter() - t0) * 1000, 1)}]}
+        return update
+
+    node.__name__ = getattr(fn, "__name__", step)
+    return node
+
+
+def summarize(state: PipelineState, deps: GraphDeps, usage_out: Optional[List[Dict[str, Any]]] = None) -> str:
     """
     Short natural-language answer. Default: a template built from the (already masked) rows, so no extra model
     call and no result data sent anywhere. LC_ANSWER_WITH_LLM=true asks the model instead (masked rows only).
@@ -313,7 +408,7 @@ def summarize(state: PipelineState, deps: GraphDeps) -> str:
     masked = state.get("masked_columns") or []
     if deps.answer_with_llm and rows:
         try:
-            return _llm_summary(state, deps)
+            return _llm_summary(state, deps, usage_out)
         except Exception as exc:
             logger.warning("LLM summary failed, using the template: %s", exc)
     if not rows:
@@ -336,7 +431,7 @@ def _fmt(v: Any) -> str:
     return str(v)
 
 
-def _llm_summary(state: PipelineState, deps: GraphDeps) -> str:
+def _llm_summary(state: PipelineState, deps: GraphDeps, usage_out: Optional[List[Dict[str, Any]]] = None) -> str:
     from langchain_core.output_parsers import StrOutputParser
     from langchain_core.prompts import ChatPromptTemplate
 
@@ -347,15 +442,28 @@ def _llm_summary(state: PipelineState, deps: GraphDeps) -> str:
                    "Values shown as [MASKED] are hidden; never guess them."),
         ("human", "Question: {question}\nColumns: {columns}\nRows (first 20): {rows}"),
     ])
-    chain = prompt | get_llm(deps.provider) | StrOutputParser()
-    return chain.invoke({"question": state["question"], "columns": state.get("columns"),
-                         "rows": (state.get("rows") or [])[:20]}).strip()
+    chain = prompt | get_llm(deps.provider)
+    # callbacks=[]: this prompt contains result rows, so it is never sent to a tracer (see app/lc/tracing.py)
+    message = chain.invoke({"question": state["question"], "columns": state.get("columns"),
+                            "rows": (state.get("rows") or [])[:20]}, config={"callbacks": []})
+    if usage_out is not None:
+        usage_out.append(usage_mod.usage_from_message(message, "answer"))
+    return StrOutputParser().invoke(message).strip()
 
 
-def run_question(graph, question: str, username: str, role: str, holdout: bool = False) -> PipelineState:
-    """Run one question through a compiled graph and return the final state."""
+def run_question(graph, question: str, username: str, role: str, holdout: bool = False,
+                 provider: str = "") -> PipelineState:
+    """
+    Run one question through a compiled graph and return the final state.
+    The run config carries the LangSmith tracer when LC_TRACING is on (app/lc/tracing.py), tags/metadata for
+    filtering traces, and a per-request counter of temporary failures.
+    """
+    from app.lc.tracing import run_config
+
+    config = run_config(role, provider or "unknown")
+    config["configurable"] = {"run_stats": {"transient_errors": 0}}
     return graph.invoke({"question": question, "username": username, "role": role, "holdout": holdout,
-                         "started": time.perf_counter(), "repairs": 0})
+                         "started": time.perf_counter(), "repairs": 0}, config)
 
 
 def public_result(state: PipelineState) -> Dict[str, Any]:
@@ -375,7 +483,12 @@ def public_result(state: PipelineState) -> Dict[str, Any]:
         "masked_columns": state.get("masked_columns") or [],
         "tables_retrieved": state.get("tables") or [],
         "repairs": int(state.get("repairs") or 0),
+        "transient_errors": int(state.get("transient_errors") or 0),
         "latency_ms": state.get("latency_ms"),
+        "step_ms": state.get("step_ms") or {},
+        "usage": {k: v for k, v in (state.get("usage") or {}).items() if k != "by_call"},
+        "llm_calls": [{k: c.get(k) for k in ("step", "model", "input_tokens", "output_tokens")}
+                      for c in (state.get("usage") or {}).get("by_call") or []],
         "audit_id": state.get("audit_id"),
         "trace": state.get("trace") or [],
     }

@@ -23,5 +23,7 @@ langgraph==1.2.25
 langchain-google-genai==4.6.0
 langchain-ollama==1.2.0
 langchain-chroma==1.2.0
+# Tracing (latency, tokens) of the LangGraph pipeline; already pulled in by langchain-core, pinned here
+langsmith==0.16.10
 # SQL parsing into a syntax tree for the permission checks
 sqlglot==30.38.0

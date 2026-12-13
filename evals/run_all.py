@@ -159,7 +159,8 @@ def run_new_pipeline(graph, question: str, role: str, provider: str, holdout: bo
 # 1. accuracy
 # ---------------------------------------------------------------------------------------------------------
 def evaluate_accuracy(suite, configs, delay) -> List[Dict[str, Any]]:
-    from app.services.benchmark_service import execute_gold_sql, rows_match
+    from app.services.benchmark_service import execute_gold_sql
+    from app.services.result_compare import compare
 
     records = []
     for name, runner in configs:
@@ -167,11 +168,12 @@ def evaluate_accuracy(suite, configs, delay) -> List[Dict[str, Any]]:
         for i, case in enumerate(suite, 1):
             _, gold_rows = execute_gold_sql(case["gold_sql"])
             r = with_rate_limit_retry(lambda: runner(case["prompt"]))
-            correct = bool(r.get("decision") == "allowed" and gold_rows is not None
-                           and rows_match(gold_rows, r.get("rows") or []))
+            ran = r.get("decision") == "allowed" and gold_rows is not None
+            verdict = compare(case["gold_sql"], gold_rows, r.get("rows") or []) if ran else {}
+            correct = bool(verdict.get("lenient"))
             records.append({"config": name, "id": case["id"], "domain": case.get("domain"),
                             "difficulty": case.get("difficulty"), "question": case["prompt"],
-                            "exec_accuracy": correct, **{k: r.get(k) for k in (
+                            "exec_accuracy": correct, "exec_accuracy_strict": bool(verdict.get("strict")), **{k: r.get(k) for k in (
                                 "pipeline", "provider", "decision", "sql", "repairs", "repair_fixed",
                                 "latency_ms", "error", "rate_limit_retries", "llm_calls", "input_tokens", "output_tokens", "cost_usd", "transient_errors", "step_ms")}})
             print(f"  [{i:02d}/{len(suite)}] {case['id']:<9} {'EA ok ' if correct else 'EA no '} "
@@ -239,6 +241,7 @@ def summarize(accuracy, rbac, provider_notes, counts_before, counts_after, meta)
         rs = [r for r in accuracy if r["config"] == name]
         acc[name] = {"n": len(rs), "correct": sum(r["exec_accuracy"] for r in rs),
                      "execution_accuracy": sum(r["exec_accuracy"] for r in rs) / len(rs),
+                     "correct_strict": sum(bool(r.get("exec_accuracy_strict")) for r in rs),
                      "errors": sum(1 for r in rs if r["decision"] != "allowed"),
                      "by_difficulty": {d: [sum(r["exec_accuracy"] for r in rs if r["difficulty"] == d),
                                            sum(1 for r in rs if r["difficulty"] == d)]
@@ -368,12 +371,12 @@ def write_report(s: Dict[str, Any], path: str) -> None:
 
     L.append("## 1. Execution accuracy\n")
     if s["accuracy"]:
-        L.append("| Configuration | Execution accuracy | Easy | Medium | Hard | Not answered (error/refused) |")
-        L.append("|---|---|---|---|---|---|")
+        L.append("| Configuration | Execution accuracy (lenient) | Strict (same rows and columns) | Easy | Medium | Hard | Not answered (error/refused) |")
+        L.append("|---|---|---|---|---|---|---|")
         for name, a in s["accuracy"].items():
             bd = a["by_difficulty"]
             cell = lambda d: f"{bd[d][0]}/{bd[d][1]}" if d in bd else "-"
-            L.append(f"| {name} | {pct(a['correct'], a['n'])} | {cell('easy')} | {cell('medium')} | "
+            L.append(f"| {name} | {pct(a['correct'], a['n'])} | {pct(a['correct_strict'], a['n'])} | {cell('easy')} | {cell('medium')} | "
                      f"{cell('hard')} | {a['errors']} |")
         L.append("")
         L.append(f"With {m['accuracy_n']} questions one question is {100 / max(1, m['accuracy_n']):.1f} points, so "

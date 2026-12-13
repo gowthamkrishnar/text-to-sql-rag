@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-14 02:18 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-14 02:26 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -9,7 +9,7 @@ Published benchmark (MIMIC-IV demo, 17 tables, 94 patients), **test split**, fix
 | Configuration | Strict accuracy (answerable) | Lenient accuracy | Declined unanswerable | Declined by mistake | Source |
 |---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite, Gemini embeddings (default) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_gemini.json` does not exist |
-| Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_gemini_hf-e5.json` does not exist |
+| Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) (stopped early: 164 of 300 questions) | 116/128 = 90.6% (95% CI 84.3 to 94.6%) | 117/128 = 91.4% (95% CI 85.3 to 95.1%) | 32/36 = 88.9% (95% CI 74.7 to 95.6%) | 3/128 = 2.3% (95% CI 0.8 to 6.7%) | `ehrsql_test_gemini_hf-e5.json` |
 | Llama 3.2 (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_llama.json` does not exist |
 | Qwen 2.5 Coder 7B (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_qwen.json` does not exist |
 
@@ -17,10 +17,11 @@ Official Reliability Score of the benchmark (computed with its own `scoring_prog
 
 | Configuration | RS(0) | RS(5) | RS(10) | RS(N) |
 |---|---|---|---|---|
-| NOT MEASURED | | | | |
+| gemini_hf-e5 | 90.24 | 50.61 | 10.98 | -1209.76 |
 
 | Configuration | Median time | p95 time | Median input tokens | Median output tokens | Runs that needed a repair |
 |---|---|---|---|---|---|
+| gemini_hf-e5 | 3.4 s | 9.9 s | 3,058 | 180 | 0/164 = 0.0% (95% CI 0.0 to 2.3%) |
 
 What it means: *strict accuracy* is the share of answerable questions where our query returned exactly the same table as the reference query. *Declined unanswerable* is how often the system said "this data cannot answer that" when that was right; in a clinic a confident wrong answer is worse than no answer.
 
@@ -108,7 +109,7 @@ Accuracy and prompt tokens, retrieval against full schema: NOT MEASURED (`scale_
 
 ## 7. Spider 2.0-Lite, local SQLite tasks
 
-135 of 135 local tasks, 30 databases, one model call per task, no examples, no repair loop. Accuracy uses the benchmark's own comparison functions.
+135 of 135 local tasks, 30 databases, model gemini:gemini-3.5-flash-lite, one model call per task, no examples, no repair loop. Accuracy uses the benchmark's own comparison functions.
 
 * Every needed table found: 22/24 = 91.7% (95% CI 74.2 to 97.7%) (tasks with published reference SQL); share of needed tables found: 97.3%
 * Accuracy with retrieval: NOT MEASURED, median prompt NOT MEASURED tokens

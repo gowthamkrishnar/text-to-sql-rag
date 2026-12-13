@@ -185,7 +185,7 @@ def spider2(L: List[str]) -> None:
         L += [MISSING, ""]
         return
     s = d["summary"]
-    L += [f"{s['tasks']} of {s['tasks_available']} local tasks, {s['databases']} databases, one model call per task, no examples, no repair loop. "
+    L += [f"{s['tasks']} of {s['tasks_available']} local tasks, {s['databases']} databases, model {d['meta']['model']}, one model call per task, no examples, no repair loop. "
           "Accuracy uses the benchmark's own comparison functions.", "",
           f"* Every needed table found: {w(s['all_gold_tables_found'])} (tasks with published reference SQL); share of needed tables found: "
           f"{num(s['table_recall_pct'], '%', 1)}",

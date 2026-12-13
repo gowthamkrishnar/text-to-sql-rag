@@ -19,6 +19,7 @@ query budget or differential privacy; see docs/PHI_POLICY.md, "What is not cover
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
@@ -45,6 +46,7 @@ class PatientLinks:
     """Which columns identify a patient directly (keys) or imply one (an encounter belongs to one patient)."""
     keys: Dict[str, str]
     same_patient: Sequence[FrozenSet[Column]] = ()
+    dates: FrozenSet[Column] = frozenset()             # date / timestamp columns, filled in by guard_query
 
     def is_key(self, c: Optional[Column]) -> bool:
         return c is not None and self.keys.get(c[0]) == c[1]
@@ -80,6 +82,9 @@ def guard_query(sql: str, schema: Dict[str, Dict], links: PatientLinks, dialect:
     for t in tree.find_all(exp.Table):
         if t.name.lower() in known and t.name.lower() not in links.keys and _looks_patient_linked(schema, t.name):
             raise CannotGuard(f"table {t.name} has no known patient column")
+    links = PatientLinks(links.keys, links.same_patient, frozenset(
+        (t.lower(), c.split(" ", 1)[0].lower()) for t, info in schema.items() for c in info.get("detailed_columns") or []
+        if re.search(r" (DATE|TIMESTAMP)", c)))
     if not any(t.name.lower() in links.keys for t in tree.find_all(exp.Table)):
         return Guard(sql, [])                 # dictionaries, payers, organisations: nobody to protect
 
@@ -446,7 +451,9 @@ def _contributes(agg: exp.AggFunc, wrapper: exp.Expression, scope: Scope, links:
     _check_plain(arg)
     if arg.find(exp.Column):
         tests.append(exp.Not(this=exp.Is(this=exp.paren(arg.copy()), expression=exp.Null())))
-        if isinstance(agg, (exp.Sum, exp.Avg)):
+        # (a difference of two dates is a duration; PostgreSQL cannot compare it with the number 0)
+        duration = all(_base(c, scope) in links.dates for c in arg.find_all(exp.Column)) and not arg.find(exp.Extract)
+        if isinstance(agg, (exp.Sum, exp.Avg)) and not duration:
             # A patient who adds 0 is not part of the number: SUM over a 0/1 flag counts only the flagged patients
             tests.append(exp.NEQ(this=exp.paren(arg.copy()), expression=exp.Literal.number(0)))
     return exp.and_(*[exp.paren(t) for t in tests]) if tests else None

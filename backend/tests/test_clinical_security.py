@@ -285,6 +285,23 @@ def test_unverifiable_queries_fail_closed(sql):
         guard_query(sql, SCHEMA, LINKS)
 
 
+def test_durations_are_not_compared_with_a_number():
+    """AVG(stop - start) is an interval in PostgreSQL; "interval <> 0" would be an error there (SQLite does not mind)."""
+    assert "<> 0" not in guard_query("SELECT AVG(stop - start) FROM encounters", SCHEMA, LINKS).sql
+    assert "<> 0" in guard_query("SELECT AVG(total_claim_cost) FROM encounters", SCHEMA, LINKS).sql
+
+
+def test_rewritten_queries_are_valid_postgres_syntax():
+    import sqlglot
+
+    clinician = POLICIES["synthea"]["clinician"].bind(PROVIDER)
+    researcher = POLICIES["synthea"]["researcher"]
+    for sql in GOOD:
+        for policy, text in ((clinician, sql), (researcher, guard_query(sql, SCHEMA, LINKS).sql)):
+            out = apply_row_filters(text, policy.row_filters, "postgres", policy.generalize_columns, SCHEMA)
+            sqlglot.parse_one(out, read="postgres")
+
+
 def test_tables_without_patients_need_no_guard():
     assert guard_query("SELECT COUNT(*) FROM payers", SCHEMA, LINKS).hidden == []
 

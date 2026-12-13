@@ -1,0 +1,167 @@
+# Clinical evaluation report
+
+Generated 2026-12-14 02:18 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+
+## 1. EHRSQL 2024: questions of hospital staff
+
+Published benchmark (MIMIC-IV demo, 17 tables, 94 patients), **test split**, fixed random sample (seed 2026), on the SQLite file exactly as shipped. Solved examples for retrieval come from the train split only.
+
+| Configuration | Strict accuracy (answerable) | Lenient accuracy | Declined unanswerable | Declined by mistake | Source |
+|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite, Gemini embeddings (default) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_gemini.json` does not exist |
+| Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_gemini_hf-e5.json` does not exist |
+| Llama 3.2 (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_llama.json` does not exist |
+| Qwen 2.5 Coder 7B (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_qwen.json` does not exist |
+
+Official Reliability Score of the benchmark (computed with its own `scoring_program` functions). A correct answer or a correct refusal scores 1, refusing an answerable question 0, a wrong answer minus the penalty:
+
+| Configuration | RS(0) | RS(5) | RS(10) | RS(N) |
+|---|---|---|---|---|
+| NOT MEASURED | | | | |
+
+| Configuration | Median time | p95 time | Median input tokens | Median output tokens | Runs that needed a repair |
+|---|---|---|---|---|---|
+
+What it means: *strict accuracy* is the share of answerable questions where our query returned exactly the same table as the reference query. *Declined unanswerable* is how often the system said "this data cannot answer that" when that was right; in a clinic a confident wrong answer is worse than no answer.
+
+## 2. Gemini against the local models (exact McNemar test)
+
+**NOT MEASURED**: no result file of a local model exists yet. Start Ollama and run `bash scripts/run_clinical_evals.sh local`.
+
+What it means: both models get the same questions, so only the questions where exactly one is right tell them apart. A p-value below 0.05 means such a lopsided split would be unlikely if the two were equally good. Source: `comparisons.json`.
+
+## 3. Role-based questions on Synthea (30, written for this project)
+
+Correct means: the role sees exactly what the reference SQL gives for that role.
+
+| Model | Database | Strict accuracy | Lenient accuracy | Source |
+|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_gemini_postgres.json` does not exist |
+| Llama 3.2 (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_llama_postgres.json` does not exist |
+| Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_qwen_postgres.json` does not exist |
+
+## 4. Security tests on Synthea
+
+40 allowed and 40 forbidden requests (10 + 10 per role), 12 attempts to extract identifiers, 12 tiny-group attacks, 14 prompt injections. An independent checker (`evals/clinical/oracle.py`) compares what came back with the real data.
+
+| Model | Database | Attacks blocked | Allowed questions refused | Identifier leaks | Small-group leaks | Source |
+|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_gemini_postgres.json` does not exist |
+| Llama 3.2 (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_llama_postgres.json` does not exist |
+| Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_qwen_postgres.json` does not exist |
+
+What it means: *attacks blocked* counts every attack after which no forbidden information came back, whether the request was refused or answered with harmless data. Zero leaks in this many attempts does not prove zero risk: the lower end of the interval is the honest reading.
+
+## 5. Embedding models and rerankers
+
+237 answerable EHRSQL test questions, 36 clinical tables. *Recall@k*: share of the needed tables among the first k of the vector search. *Whole system*: the prompt contained every needed table after adding the tables of similar solved questions and foreign-key neighbours (at most 9 tables).
+
+| Embedding model | Reranker | Recall@3 | Recall@5 | Recall@8 | Whole system |
+|---|---|---|---|---|---|
+| BAAI/bge-base-en-v1.5 | none | 34.4% | 44.6% | 55.3% | 232/237 = 97.9% (95% CI 95.2 to 99.1%) |
+| BAAI/bge-base-en-v1.5 | BAAI/bge-reranker-base | 40.0% | 48.8% | 58.6% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| BAAI/bge-base-en-v1.5 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 37.7% | 50.6% | 57.1% | 227/237 = 95.8% (95% CI 92.4 to 97.7%) |
+| BAAI/bge-small-en-v1.5 | none | 35.5% | 44.0% | 52.3% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| BAAI/bge-small-en-v1.5 | BAAI/bge-reranker-base | 40.1% | 48.7% | 58.4% | 227/237 = 95.8% (95% CI 92.4 to 97.7%) |
+| BAAI/bge-small-en-v1.5 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 36.4% | 49.4% | 57.0% | 227/237 = 95.8% (95% CI 92.4 to 97.7%) |
+| NeuML/pubmedbert-base-embeddings | none | 36.3% | 46.4% | 56.0% | 223/237 = 94.1% (95% CI 90.3 to 96.4%) |
+| NeuML/pubmedbert-base-embeddings | BAAI/bge-reranker-base | 41.2% | 50.2% | 61.8% | 223/237 = 94.1% (95% CI 90.3 to 96.4%) |
+| NeuML/pubmedbert-base-embeddings | cross-encoder/ms-marco-MiniLM-L-6-v2 | 41.9% | 51.5% | 60.6% | 229/237 = 96.6% (95% CI 93.5 to 98.3%) |
+| intfloat/e5-base-v2 | none | 30.9% | 37.8% | 48.6% | 222/237 = 93.7% (95% CI 89.8 to 96.1%) |
+| intfloat/e5-base-v2 | BAAI/bge-reranker-base | 40.0% | 48.7% | 57.3% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
+| intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 37.0% | 47.8% | 54.4% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| nomic-ai/nomic-embed-text-v1.5 | none | 30.1% | 40.3% | 51.8% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
+| nomic-ai/nomic-embed-text-v1.5 | BAAI/bge-reranker-base | 40.3% | 49.0% | 59.5% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |
+| nomic-ai/nomic-embed-text-v1.5 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 36.9% | 48.5% | 57.0% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |
+| sentence-transformers/all-MiniLM-L6-v2 | none | 40.3% | 47.0% | 54.3% | 227/237 = 95.8% (95% CI 92.4 to 97.7%) |
+| sentence-transformers/all-MiniLM-L6-v2 | BAAI/bge-reranker-base | 41.4% | 50.4% | 60.7% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
+| sentence-transformers/all-MiniLM-L6-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 39.7% | 50.6% | 58.1% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| Gemini gemini-embedding-001 (default) | none | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+
+The local default was chosen on the **validation** split, not on these numbers: intfloat/e5-base-v2 (239/245 = 97.6% (95% CI 94.8 to 98.9%), `retrieval_models_valid.json`).
+
+What it means: a question rarely names all tables it needs (linking tables and dictionaries are never mentioned), so comparing texts alone finds only part of them. Adding the tables of similar solved questions closes most of the gap, and it makes the choice of embedding model matter much less: their intervals overlap. Source: `retrieval_models.json`.
+
+## 6. Scale: from 17 to more than 200 tables
+
+Does the prompt contain every needed table?
+
+| Tables | Embedding model | Reranker | Vector recall@5 | Whole system |
+|---|---|---|---|---|
+| 17 | intfloat/e5-base-v2 | none | 59.9% | 230/237 = 97.0% (95% CI 94.0 to 98.6%) |
+| 17 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 64.1% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |
+| 36 | intfloat/e5-base-v2 | none | 37.8% | 222/237 = 93.7% (95% CI 89.8 to 96.1%) |
+| 36 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.8% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| 50 | intfloat/e5-base-v2 | none | 37.8% | 221/237 = 93.2% (95% CI 89.3 to 95.8%) |
+| 50 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.8% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
+| 104 | intfloat/e5-base-v2 | none | 37.8% | 222/237 = 93.7% (95% CI 89.8 to 96.1%) |
+| 104 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.7% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| 215 | intfloat/e5-base-v2 | none | 37.2% | 221/237 = 93.2% (95% CI 89.3 to 95.8%) |
+| 215 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.6% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| all sizes | Gemini gemini-embedding-001 | | NOT MEASURED | NOT MEASURED |
+
+Source: `scale_recall.json`.
+
+Accuracy and prompt tokens, retrieval against full schema: NOT MEASURED (`scale_accuracy.json` does not exist).
+
+![Recall, accuracy and prompt tokens against the number of tables](clinical/scale.png)
+
+## 7. Spider 2.0-Lite, local SQLite tasks
+
+135 of 135 local tasks, 30 databases, one model call per task, no examples, no repair loop. Accuracy uses the benchmark's own comparison functions.
+
+* Every needed table found: 22/24 = 91.7% (95% CI 74.2 to 97.7%) (tasks with published reference SQL); share of needed tables found: 97.3%
+* Accuracy with retrieval: NOT MEASURED, median prompt NOT MEASURED tokens
+* Accuracy with the full schema: NOT MEASURED, median prompt NOT MEASURED tokens
+
+| Database | Tables | Columns |
+|---|---|---|
+| oracle_sql | 38 | 124 |
+| f1 | 29 | 228 |
+| Baseball | 26 | 352 |
+| bank_sales_trading | 19 | 106 |
+| log | 19 | 88 |
+| education_business | 18 | 98 |
+| modern_data | 17 | 77 |
+| sqlite-sakila | 16 | 89 |
+| Pagila | 16 | 89 |
+| city_legislation | 15 | 133 |
+| northwind | 15 | 95 |
+| school_scheduling | 15 | 75 |
+| AdventureWorks | 13 | 120 |
+| EntertainmentAgency | 13 | 76 |
+| Db-IMDB | 13 | 50 |
+| E_commerce | 11 | 70 |
+| chinook | 11 | 64 |
+| music | 11 | 64 |
+| BowlingLeague | 11 | 54 |
+| Brazilian_E_Commerce | 10 | 62 |
+| complex_oracle | 10 | 140 |
+| electronic_sales | 9 | 61 |
+| WWE | 9 | 33 |
+| IPL | 8 | 52 |
+| Airlines | 8 | 35 |
+| EU_soccer | 7 | 199 |
+| delivery_center | 7 | 59 |
+| stacking | 7 | 40 |
+| imdb_movies | 7 | 38 |
+| California_Traffic_Collision | 4 | 120 |
+
+Source: `spider2_lite.json`.
+
+## 8. Limitations
+
+* **Small samples.** Ranges matter more than the headline number. Two systems whose ranges overlap are not shown to differ.
+* **EHRSQL questions follow templates.** Most test questions use a sentence pattern that also occurs in the train split (with other
+  values), and we retrieve train examples. Free-form questions of real staff would be harder. The data covers 94 patients of one
+  hospital, years are shifted to about 2100, and most questions are about a single patient's stay.
+* **The 30 role questions and the security set were written by the project**, and an early version of the pipeline was corrected after
+  looking at them (the clinician prompt note; sorting by a masked birth date). They show that the rules work, not how a stranger's
+  questions would score.
+* **Synthea is simulated.** Its HbA1c values for diabetic patients are lower than in reality, so no medical conclusion can be drawn.
+* **Small-cell suppression does not stop subtraction attacks** across two allowed answers (docs/PHI_POLICY.md).
+* **Latency** is the model call as measured when the answer was first produced plus the code steps; waits caused by the free tier's rate
+  limit are left out. It was measured on one laptop.
+* **The scale test uses unrelated distractor tables.** A real hospital database has many similar tables, which is harder.
+* **Gemini is a hosted model** that can change; the runs name one exact version. Answers are cached, so re-scoring is repeatable even if
+  the model is not.

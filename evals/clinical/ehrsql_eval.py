@@ -82,14 +82,13 @@ def make_runner(model: str, embedding: str, reranker: str = "", offline: bool = 
     llm = common.CachedLLM(model, ClinicalSQLAnswer)
     llm.offline = offline
     graph = build_graph(make_clinical_deps("ehrsql", model, audit=False, execute=db.execute, write_dialect="sqlite",
-                                           read_dialect="sqlite", retriever=retriever, structured_llm=llm,
+                                           read_dialect="sqlite", retriever=retriever, structured_llm=llm.runnable(),
                                            retry_attempts=1, **overrides))
 
     def run(question: str) -> Dict[str, Any]:
         llm.calls.clear()
         state = run_question(graph, question, "eval", "admin", holdout=True, provider=model)
-        if state.get("error_kind") == "provider" and "OutOfQuota" in str(state.get("error")):
-            raise common.OutOfQuota(state["error"])
+        common.check_state(state)
         res, calls = public_result(state), list(llm.calls)
         return {"decision": res["decision"], "refusal_kind": res["refusal_kind"], "sql": state.get("sql"),
                 "error": res["error"] or res["refusal_reason"], "repairs": res["repairs"], "tables": res["tables_retrieved"],
@@ -157,6 +156,8 @@ def main() -> None:
             if not (r["strict"] if r["answerable"] else r["abstained"]):
                 print("\nQ:", r["question"], "\n  gold:", r["gold_sql"][:600], "\n  got :", (r["sql"] or r["error"] or "")[:600])
     name = f"ehrsql_{a.split}_{a.model.replace(':', '_')}{'_' + a.tag if a.tag else ''}"
+    if not records:
+        raise SystemExit("no finished question: nothing saved")
     summary = score(records)
     common.save(name, {"meta": common.meta(model=model, embedding=embedding, reranker=a.reranker or None, split=a.split,
                                            requested=len(items), complete=len(records) == len(items),

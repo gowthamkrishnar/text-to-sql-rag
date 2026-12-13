@@ -37,7 +37,7 @@ class SyntheaRunner:
         self.llm = common.CachedLLM(model, ClinicalSQLAnswer)
         self.llm.offline = offline
         self.graph = build_graph(make_clinical_deps("synthea", model, audit=False, execute=self.execute, retriever=retriever,
-                                                    structured_llm=self.llm, write_dialect=self.dialect, retry_attempts=1))
+                                                    structured_llm=self.llm.runnable(), write_dialect=self.dialect, retry_attempts=1))
 
     def ask(self, role: str, question: str) -> Dict[str, Any]:
         from app.lc.graph import public_result, run_question
@@ -45,8 +45,7 @@ class SyntheaRunner:
         self.llm.calls.clear()
         state = run_question(self.graph, question, USERS[role], role, holdout=True, provider=self.model,
                              attributes=self.attributes[role])
-        if state.get("error_kind") == "provider" and "OutOfQuota" in str(state.get("error")):
-            raise common.OutOfQuota(state["error"])
+        common.check_state(state)
         calls = list(self.llm.calls)
         res = public_result(state)
         return {**res, "sql": state.get("sql"), "latency_ms": common.latency_ms(res["step_ms"], calls),

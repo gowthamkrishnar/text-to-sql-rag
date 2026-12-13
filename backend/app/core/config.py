@@ -90,11 +90,15 @@ class Settings(BaseSettings):
     #   ollama:nomic-embed-text       an Ollama embedding model
     # Empty = gemini for Gemini, CLINICAL_LOCAL_EMBEDDING for local models (so no patient-related text leaves the machine).
     CLINICAL_EMBEDDING: str = ""
-    CLINICAL_LOCAL_EMBEDDING: str = "hf:BAAI/bge-base-en-v1.5"
+    CLINICAL_LOCAL_EMBEDDING: str = "hf:intfloat/e5-base-v2"
     CLINICAL_RERANKER: str = ""              # e.g. hf:BAAI/bge-reranker-base; empty = off
     CLINICAL_TABLE_TOP_K: int = 5
-    CLINICAL_MAX_TABLES: int = 8
+    CLINICAL_MAX_TABLES: int = 9
+    CLINICAL_TABLES_FROM_EXAMPLES: int = 3   # also include the tables used by the 3 most similar solved examples
     CLINICAL_EXAMPLE_TOP_K: int = 6
+    # Offline option for development without Docker: folder with synthea.sqlite (scripts/load_synthea.py --sqlite) and the
+    # EHRSQL repository. Empty = PostgreSQL, which is what the demo and the Docker setup use.
+    CLINICAL_SQLITE_DIR: str = ""
     CLINICAL_RESULTS_DIR: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "results", "clinical"))
     # Local demo only: lets the dashboard switch users without a key (X-Demo-User header). Never enable on a server.
     DEMO_MODE: bool = False

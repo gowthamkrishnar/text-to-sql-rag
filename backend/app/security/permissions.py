@@ -199,21 +199,42 @@ def _base_columns(qualified: exp.Expression) -> Iterable[Tuple[str, str]]:
 
 
 def _masked_outside_output(qualified: exp.Expression, policy: Policy) -> Optional[str]:
-    """First masked column used anywhere but as a plain output column (or a masked output expression)."""
+    """
+    First masked column used anywhere but as a plain output column. Follows the value through CTEs, sub-queries and output
+    aliases: "ORDER BY birthdate" on a masked output column would still reveal who is older than whom.
+    """
+    def masked(e: exp.Expression, scope: Scope) -> Optional[str]:
+        try:
+            hits = [f"{t}.{c}" for t, c in sorted(_sources(e, scope)) if c in policy.masked_columns.get(t, ())]
+        except _Unresolved:
+            return "a value that could not be traced"
+        return hits[0] if hits else None
+
     for scope in traverse_scope(qualified):
         select = scope.expression
+        if not isinstance(select, exp.Select):
+            continue
+        outputs = {id(c): p for p in select.expressions for c in p.find_all(exp.Column)}
         for col in scope.columns:
-            source = scope.sources.get(col.table)
-            if not isinstance(source, exp.Table):
+            if scope.sources.get(col.table) is None:
                 continue
-            table, name = source.name.lower(), col.name.lower()
-            if name not in policy.masked_columns.get(table, ()):
-                continue
-            in_output = isinstance(select, exp.Select) and any(
-                p is col or any(c is col for c in p.find_all(exp.Column)) for p in select.expressions)
+            hit = masked(col, scope)
             # inside an output expression, a CASE or comparison would turn the hidden value into a visible yes/no
-            if not in_output or col.find_ancestor(exp.Case, exp.If, exp.Predicate, exp.AggFunc, exp.Window):
-                return f"{table}.{name}"
+            if hit and (id(col) not in outputs or col.find_ancestor(exp.Case, exp.If, exp.Predicate, exp.AggFunc, exp.Window)):
+                return hit
+        # ORDER BY / GROUP BY may name an output column by its alias or its position
+        aliases = {p.alias_or_name.lower(): p for p in select.expressions}
+        for part in (select.args.get("order"), select.args.get("group"), select.args.get("having")):
+            for item in part.find_all(exp.Column, exp.Literal) if part else ():
+                target = None
+                if isinstance(item, exp.Column) and not item.table:
+                    target = aliases.get(item.name.lower())
+                elif isinstance(item, exp.Literal) and item.is_int and isinstance(item.parent, (exp.Ordered, exp.Group)):
+                    index = int(item.name) - 1
+                    target = select.expressions[index] if 0 <= index < len(select.expressions) else None
+                hit = masked(target, scope) if target is not None else None
+                if hit:
+                    return hit
     return None
 
 

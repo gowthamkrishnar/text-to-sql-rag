@@ -8,6 +8,7 @@ clinical schemas. One compiled graph is cached per (dataset, model).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from typing import Any, Dict, Optional, Tuple
 
@@ -72,6 +73,9 @@ def get_clinical_retriever(dataset: str, embedding: str, reranker: str = ""):
         return _retrievers[key]
 
 
+SQLITE_FILES = {"synthea": "synthea.sqlite", "ehrsql": "ehrsql-2024/data/mimic_iv/mimic_iv.sqlite"}
+
+
 def get_clinical_executor(dataset: str):
     """Runs validated SQL on PostgreSQL as clinical_reader, with search_path set to the dataset's schema."""
     from sqlalchemy import create_engine
@@ -80,6 +84,11 @@ def get_clinical_executor(dataset: str):
 
     with _lock:
         if dataset not in _executors:
+            if settings.CLINICAL_SQLITE_DIR:
+                path = os.path.join(settings.CLINICAL_SQLITE_DIR, SQLITE_FILES[dataset])
+                engine = create_engine(f"sqlite:///file:{path}?mode=ro&uri=true", connect_args={"check_same_thread": False})
+                _executors[dataset] = SQLExecutorService(engine, search_path=dataset)
+                return _executors[dataset]
             from sqlalchemy.engine import make_url
 
             url = make_url(settings.DATABASE_URL).set(username=settings.CLINICAL_READER_USER,
@@ -91,8 +100,10 @@ def get_clinical_executor(dataset: str):
 
 
 def make_clinical_deps(dataset: str, provider: Optional[str] = None, audit: bool = True, execute=None,
-                       write_dialect: str = "postgres", **overrides) -> GraphDeps:
+                       write_dialect: str = "", **overrides) -> GraphDeps:
     from app.security.audit import get_audit_log
+
+    write_dialect = write_dialect or ("sqlite" if settings.CLINICAL_SQLITE_DIR else "postgres")
 
     ds = get_dataset(dataset)
     name = current_provider(provider)
@@ -105,7 +116,7 @@ def make_clinical_deps(dataset: str, provider: Optional[str] = None, audit: bool
         get_policy=lambda role: get_clinical_policy(dataset, role),
         max_repairs=settings.LC_MAX_REPAIRS, write_dialect=write_dialect,
         table_k=settings.CLINICAL_TABLE_TOP_K, example_k=settings.CLINICAL_EXAMPLE_TOP_K,
-        max_tables=settings.CLINICAL_MAX_TABLES, answer_with_llm=False,
+        max_tables=settings.CLINICAL_MAX_TABLES, tables_from_examples=settings.CLINICAL_TABLES_FROM_EXAMPLES, answer_with_llm=False,
         retry_attempts=settings.LC_TRANSIENT_ATTEMPTS, retry_backoff_s=settings.LC_TRANSIENT_BACKOFF_S,
     )
     deps.update(overrides)

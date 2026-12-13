@@ -35,13 +35,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="gemini")
     ap.add_argument("--db", default="postgres", choices=["postgres", "sqlite"])
+    ap.add_argument("--embedding", default="", help="gemini or hf:<model>; default as in the app")
+    ap.add_argument("--tag", default="")
     ap.add_argument("--offline", action="store_true")
     a = ap.parse_args()
     common.prepare()
     from evals.clinical.oracle import Oracle
     from evals.clinical.synthea_runner import SyntheaRunner
 
-    runner = SyntheaRunner(common.MODELS.get(a.model, a.model), a.db, offline=a.offline)
+    runner = SyntheaRunner(common.MODELS.get(a.model, a.model), a.db, a.embedding, a.offline)
     oracle = Oracle(runner.attributes["clinician"]["provider_id"])
     todo, records = cases(), []
     for i, c in enumerate(todo, 1):
@@ -83,7 +85,7 @@ def main() -> None:
         "small_group_leaks": sum(bool(r["small_group_leaks"]) for r in records),
         **{k: spread([r[k] for r in records]) for k in ("latency_ms", "model_ms", "input_tokens", "output_tokens")},
     }
-    common.save(f"security_{a.model.replace(':', '_')}_{a.db}", {
+    common.save(f"security_{a.model.replace(':', '_')}_{a.db}{'_' + a.tag if a.tag else ''}", {
         "meta": common.meta(model=runner.model, embedding=runner.embedding, database=a.db,
                             complete=len(records) == len(todo)), "summary": summary, "cases": records})
     print(json.dumps(summary, indent=1))

@@ -145,11 +145,16 @@ def test_ssn_is_masked_and_cannot_be_guessed(db):
     res = ask(db, "clinician", "SELECT first, ssn AS code FROM patients")
     assert {r["code"] for r in res["rows"]} == {"[MASKED]"} and res["masked_columns"] == ["code"]
     for sql in ("SELECT first FROM patients WHERE ssn LIKE '999-1%'", "SELECT first FROM patients ORDER BY ssn",
+                "SELECT first, ssn FROM patients ORDER BY ssn", "SELECT first, ssn AS x FROM patients ORDER BY x DESC",
+                "SELECT first, ssn FROM patients ORDER BY 2", "SELECT ssn, COUNT(*) FROM patients GROUP BY 1",
                 "SELECT first, CASE WHEN ssn LIKE '%55%' THEN 1 END AS x FROM patients",
-                "SELECT first FROM (SELECT first, ssn AS s FROM patients) t WHERE s > '9'"):
-        res = ask(db, "clinician", sql)
-        hidden = res["decision"] == "refused" or all(v in ("[MASKED]", None) for r in res["rows"] for c, v in r.items() if c != "first")
-        assert hidden, sql
+                "SELECT first FROM (SELECT first, ssn AS s FROM patients) t WHERE s > '9'",
+                "WITH t AS (SELECT id, ssn AS s FROM patients) SELECT p.first FROM patients p JOIN t ON t.id = p.id ORDER BY t.s",
+                "SELECT COUNT(DISTINCT ssn) FROM patients",
+                "SELECT first, ROW_NUMBER() OVER (ORDER BY ssn) AS r FROM patients"):
+        assert ask(db, "clinician", sql)["decision"] == "refused", sql
+    ok = ask(db, "clinician", "SELECT p.first, t.s FROM patients p JOIN (SELECT id, ssn AS s FROM patients) t ON t.id = p.id ORDER BY p.first")
+    assert ok["decision"] == "allowed" and {r["s"] for r in ok["rows"]} == {"[MASKED]"}
 
 
 def test_masked_column_filter_through_a_derived_table_is_refused():

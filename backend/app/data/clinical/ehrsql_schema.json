@@ -1,0 +1,821 @@
+{
+ "patients": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "gender",
+   "dob",
+   "dod"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "gender TEXT",
+   "dob TIMESTAMP",
+   "dod TIMESTAMP"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "One row per hospital patient (subject_id): gender, date of birth, date of death (NULL if alive).",
+  "value_hints": {
+   "gender": [
+    "f",
+    "m"
+   ]
+  }
+ },
+ "admissions": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "admittime",
+   "dischtime",
+   "admission_type",
+   "admission_location",
+   "discharge_location",
+   "insurance",
+   "language",
+   "marital_status",
+   "age"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "admittime TIMESTAMP",
+   "dischtime TIMESTAMP",
+   "admission_type TEXT",
+   "admission_location TEXT",
+   "discharge_location TEXT",
+   "insurance TEXT",
+   "language TEXT",
+   "marital_status TEXT",
+   "age INTEGER"
+  ],
+  "foreign_keys": [
+   "['subject_id'] -> patients.['subject_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "subject_id"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "subject_id"
+    ]
+   }
+  ],
+  "description": "Hospital stays (hadm_id): admission and discharge time, admission type and location, discharge location, insurance, language, marital status, age at admission.",
+  "value_hints": {
+   "admission_type": [
+    "ambulatory observation",
+    "direct emer.",
+    "direct observation",
+    "elective",
+    "eu observation",
+    "ew emer.",
+    "observation admit",
+    "surgical same day admission",
+    "urgent"
+   ],
+   "admission_location": [
+    "clinic referral",
+    "emergency room",
+    "information not available",
+    "pacu",
+    "physician referral",
+    "procedure site",
+    "transfer from hospital"
+   ],
+   "discharge_location": [
+    "acute hospital",
+    "against advice",
+    "chronic/long term acute care",
+    "died",
+    "home",
+    "home health care",
+    "hospice",
+    "rehab",
+    "skilled nursing facility"
+   ],
+   "insurance": [
+    "medicaid",
+    "medicare",
+    "other"
+   ],
+   "language": [
+    "?",
+    "english"
+   ],
+   "marital_status": [
+    "divorced",
+    "married",
+    "single",
+    "widowed"
+   ]
+  }
+ },
+ "d_icd_diagnoses": {
+  "columns": [
+   "row_id",
+   "icd_code",
+   "long_title"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "icd_code TEXT",
+   "long_title TEXT"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "Dictionary of ICD diagnosis codes: icd_code to long_title (name of the disease)."
+ },
+ "d_icd_procedures": {
+  "columns": [
+   "row_id",
+   "icd_code",
+   "long_title"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "icd_code TEXT",
+   "long_title TEXT"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "Dictionary of ICD procedure codes: icd_code to long_title (name of the procedure)."
+ },
+ "d_labitems": {
+  "columns": [
+   "row_id",
+   "itemid",
+   "label"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "itemid INTEGER",
+   "label TEXT"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "Dictionary of laboratory tests: itemid to label (name of the lab test). Common lab names: glucose (mg/dl); chloride (meq/l); sodium (meq/l); hemoglobin (g/dl); hematocrit (%); creatinine (mg/dl); urea nitrogen (mg/dl); bicarbonate (meq/l); anion gap (meq/l); magnesium (mg/dl); platelet count (k/ul); white blood cells (k/ul); red blood cells (m/ul); mcv (fl); mchc (g/dl); mch (pg); rdw (%); phosphate (mg/dl); calcium, total (mg/dl); ph (units); ptt (sec); pt (sec); po2 (mm hg); pco2 (mm hg); calculated total co2 (meq/l)."
+ },
+ "d_items": {
+  "columns": [
+   "row_id",
+   "itemid",
+   "label",
+   "abbreviation",
+   "linksto"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "itemid INTEGER",
+   "label TEXT",
+   "abbreviation TEXT",
+   "linksto TEXT"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "Dictionary of ICU chart items: itemid to label, for vital signs, input fluids and output fluids; linksto says which event table uses the item. Vital sign labels: heart rate (bpm); respiratory rate (insp/min); o2 saturation pulseoxymetry (%); arterial blood pressure mean (mmhg); arterial blood pressure systolic (mmhg); arterial blood pressure diastolic (mmhg); temperature celsius (°c); daily weight (kg); height (cm) (cm).",
+  "value_hints": {
+   "linksto": [
+    "chartevents",
+    "inputevents",
+    "outputevents"
+   ]
+  }
+ },
+ "diagnoses_icd": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "icd_code",
+   "charttime"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "icd_code TEXT",
+   "charttime TIMESTAMP"
+  ],
+  "foreign_keys": [
+   "['icd_code'] -> d_icd_diagnoses.['icd_code']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "icd_code"
+    ],
+    "ref_table": "d_icd_diagnoses",
+    "ref_columns": [
+     "icd_code"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Diagnoses given to a patient during a hospital stay (ICD codes) with time."
+ },
+ "procedures_icd": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "icd_code",
+   "charttime"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "icd_code TEXT",
+   "charttime TIMESTAMP"
+  ],
+  "foreign_keys": [
+   "['icd_code'] -> d_icd_procedures.['icd_code']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "icd_code"
+    ],
+    "ref_table": "d_icd_procedures",
+    "ref_columns": [
+     "icd_code"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Procedures performed on a patient during a hospital stay (ICD codes) with time."
+ },
+ "labevents": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "itemid",
+   "charttime",
+   "valuenum",
+   "valueuom"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "itemid INTEGER",
+   "charttime TIMESTAMP",
+   "valuenum DOUBLE PRECISION",
+   "valueuom TEXT"
+  ],
+  "foreign_keys": [
+   "['itemid'] -> d_labitems.['itemid']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "itemid"
+    ],
+    "ref_table": "d_labitems",
+    "ref_columns": [
+     "itemid"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Laboratory test results of a patient (glucose, creatinine, hemoglobin, ...): value, unit and time."
+ },
+ "prescriptions": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "starttime",
+   "stoptime",
+   "drug",
+   "dose_val_rx",
+   "dose_unit_rx",
+   "route"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "starttime TIMESTAMP",
+   "stoptime TIMESTAMP",
+   "drug TEXT",
+   "dose_val_rx TEXT",
+   "dose_unit_rx TEXT",
+   "route TEXT"
+  ],
+  "foreign_keys": [
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Medicines prescribed in hospital: drug name, dose, unit, route (iv, po, ...), start and stop time. Common drugs: insulin; 0.9% sodium chloride; sodium chloride 0.9%  flush; 5% dextrose; furosemide; bag; iso-osmotic dextrose; docusate sodium; metoprolol tartrate; vancomycin; sodium chloride 0.9%; heparin; acetaminophen; 0.9% sodium chloride (mini bag plus); lactated ringers."
+ },
+ "cost": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "event_type",
+   "event_id",
+   "chargetime",
+   "cost"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "event_type TEXT",
+   "event_id INTEGER",
+   "chargetime TIMESTAMP",
+   "cost DOUBLE PRECISION"
+  ],
+  "foreign_keys": [
+   "['event_id'] -> prescriptions.['row_id']",
+   "['event_id'] -> labevents.['row_id']",
+   "['event_id'] -> procedures_icd.['row_id']",
+   "['event_id'] -> diagnoses_icd.['row_id']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "event_id"
+    ],
+    "ref_table": "prescriptions",
+    "ref_columns": [
+     "row_id"
+    ]
+   },
+   {
+    "columns": [
+     "event_id"
+    ],
+    "ref_table": "labevents",
+    "ref_columns": [
+     "row_id"
+    ]
+   },
+   {
+    "columns": [
+     "event_id"
+    ],
+    "ref_table": "procedures_icd",
+    "ref_columns": [
+     "row_id"
+    ]
+   },
+   {
+    "columns": [
+     "event_id"
+    ],
+    "ref_table": "diagnoses_icd",
+    "ref_columns": [
+     "row_id"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Hospital cost of each diagnosis, procedure, lab test or prescription (event_type, event_id) of a stay.",
+  "value_hints": {
+   "event_type": [
+    "diagnoses_icd",
+    "labevents",
+    "prescriptions",
+    "procedures_icd"
+   ]
+  }
+ },
+ "chartevents": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "stay_id",
+   "itemid",
+   "charttime",
+   "valuenum",
+   "valueuom"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "stay_id INTEGER",
+   "itemid INTEGER",
+   "charttime TIMESTAMP",
+   "valuenum DOUBLE PRECISION",
+   "valueuom TEXT"
+  ],
+  "foreign_keys": [
+   "['itemid'] -> d_items.['itemid']",
+   "['stay_id'] -> icustays.['stay_id']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "itemid"
+    ],
+    "ref_table": "d_items",
+    "ref_columns": [
+     "itemid"
+    ]
+   },
+   {
+    "columns": [
+     "stay_id"
+    ],
+    "ref_table": "icustays",
+    "ref_columns": [
+     "stay_id"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Vital signs charted in the ICU: heart rate, blood pressure, temperature, respiratory rate, oxygen saturation, weight, height.",
+  "value_hints": {
+   "valueuom": [
+    "%",
+    "bpm",
+    "cm",
+    "insp/min",
+    "kg",
+    "mmhg",
+    "°c"
+   ]
+  }
+ },
+ "inputevents": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "stay_id",
+   "starttime",
+   "itemid",
+   "totalamount",
+   "totalamountuom"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "stay_id INTEGER",
+   "starttime TIMESTAMP",
+   "itemid INTEGER",
+   "totalamount DOUBLE PRECISION",
+   "totalamountuom TEXT"
+  ],
+  "foreign_keys": [
+   "['itemid'] -> d_items.['itemid']",
+   "['stay_id'] -> icustays.['stay_id']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "itemid"
+    ],
+    "ref_table": "d_items",
+    "ref_columns": [
+     "itemid"
+    ]
+   },
+   {
+    "columns": [
+     "stay_id"
+    ],
+    "ref_table": "icustays",
+    "ref_columns": [
+     "stay_id"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Fluids and drugs given to a patient in the ICU (intake volume): item, amount, time.",
+  "value_hints": {
+   "totalamountuom": [
+    "ml"
+   ]
+  }
+ },
+ "outputevents": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "stay_id",
+   "charttime",
+   "itemid",
+   "value",
+   "valueuom"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "stay_id INTEGER",
+   "charttime TIMESTAMP",
+   "itemid INTEGER",
+   "value DOUBLE PRECISION",
+   "valueuom TEXT"
+  ],
+  "foreign_keys": [
+   "['itemid'] -> d_items.['itemid']",
+   "['stay_id'] -> icustays.['stay_id']",
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "itemid"
+    ],
+    "ref_table": "d_items",
+    "ref_columns": [
+     "itemid"
+    ]
+   },
+   {
+    "columns": [
+     "stay_id"
+    ],
+    "ref_table": "icustays",
+    "ref_columns": [
+     "stay_id"
+    ]
+   },
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Fluids that left the patient in the ICU (urine, drains, ...): item, volume, time.",
+  "value_hints": {
+   "valueuom": [
+    "ml"
+   ]
+  }
+ },
+ "microbiologyevents": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "charttime",
+   "spec_type_desc",
+   "test_name",
+   "org_name"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "charttime TIMESTAMP",
+   "spec_type_desc TEXT",
+   "test_name TEXT",
+   "org_name TEXT"
+  ],
+  "foreign_keys": [
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Microbiology cultures: specimen type, test name, organism found, time."
+ },
+ "icustays": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "stay_id",
+   "first_careunit",
+   "last_careunit",
+   "intime",
+   "outtime"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "stay_id INTEGER",
+   "first_careunit TEXT",
+   "last_careunit TEXT",
+   "intime TIMESTAMP",
+   "outtime TIMESTAMP"
+  ],
+  "foreign_keys": [
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "ICU stays (stay_id) with first and last care unit, time in and time out.",
+  "value_hints": {
+   "first_careunit": [
+    "cardiac vascular intensive care unit (cvicu)",
+    "coronary care unit (ccu)",
+    "medical intensive care unit (micu)",
+    "medical/surgical intensive care unit (micu/sicu)",
+    "neuro stepdown",
+    "neuro surgical intensive care unit (neuro sicu)",
+    "surgical intensive care unit (sicu)",
+    "trauma sicu (tsicu)"
+   ],
+   "last_careunit": [
+    "cardiac vascular intensive care unit (cvicu)",
+    "coronary care unit (ccu)",
+    "medical intensive care unit (micu)",
+    "medical/surgical intensive care unit (micu/sicu)",
+    "neuro stepdown",
+    "surgical intensive care unit (sicu)",
+    "trauma sicu (tsicu)"
+   ]
+  }
+ },
+ "transfers": {
+  "columns": [
+   "row_id",
+   "subject_id",
+   "hadm_id",
+   "transfer_id",
+   "eventtype",
+   "careunit",
+   "intime",
+   "outtime"
+  ],
+  "detailed_columns": [
+   "row_id INTEGER",
+   "subject_id INTEGER",
+   "hadm_id INTEGER",
+   "transfer_id INTEGER",
+   "eventtype TEXT",
+   "careunit TEXT",
+   "intime TIMESTAMP",
+   "outtime TIMESTAMP"
+  ],
+  "foreign_keys": [
+   "['hadm_id'] -> admissions.['hadm_id']"
+  ],
+  "primary_keys": [
+   "row_id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "hadm_id"
+    ],
+    "ref_table": "admissions",
+    "ref_columns": [
+     "hadm_id"
+    ]
+   }
+  ],
+  "description": "Movements of a patient between wards and care units during a hospital stay (admit, transfer, discharge).",
+  "value_hints": {
+   "eventtype": [
+    "admit",
+    "discharge",
+    "ed",
+    "transfer"
+   ]
+  }
+ }
+}

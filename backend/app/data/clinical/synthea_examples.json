@@ -1,0 +1,194 @@
+[
+ {
+  "id": "syn_01",
+  "question": "How many patients are in the database?",
+  "sql": "SELECT COUNT(*) AS patients FROM patients",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_02",
+  "question": "How many female patients do we have?",
+  "sql": "SELECT COUNT(*) AS patients FROM patients WHERE gender = 'F'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_03",
+  "question": "How many patients are still alive?",
+  "sql": "SELECT COUNT(*) AS patients FROM patients WHERE deathdate IS NULL",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_04",
+  "question": "How many patients have active hypertension?",
+  "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM conditions WHERE code = '59621000' AND stop IS NULL",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_05",
+  "question": "Number of patients with prediabetes by gender",
+  "sql": "SELECT p.gender, COUNT(DISTINCT p.id) AS patients FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '714628002' GROUP BY p.gender",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_06",
+  "question": "What is the average blood glucose of all patients?",
+  "sql": "SELECT AVG(value_num) AS avg_glucose FROM observations WHERE code = '2339-0'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_07",
+  "question": "Average systolic blood pressure of patients with hypertension",
+  "sql": "SELECT AVG(o.value_num) AS avg_systolic FROM observations o JOIN conditions c ON c.patient = o.patient WHERE o.code = '8480-6' AND c.code = '59621000'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_08",
+  "question": "Average BMI by race",
+  "sql": "SELECT p.race, AVG(o.value_num) AS avg_bmi FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '39156-5' GROUP BY p.race",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_09",
+  "question": "Show the most recent HbA1c of each diabetic patient",
+  "sql": "SELECT patient, value_num AS hba1c, date FROM (SELECT o.patient, o.value_num, o.date, ROW_NUMBER() OVER (PARTITION BY o.patient ORDER BY o.date DESC) AS rn FROM observations o WHERE o.code = '4548-4' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')) t WHERE rn = 1",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_10",
+  "question": "Which patients had a blood glucose above 180 in the last 12 months?",
+  "sql": "SELECT DISTINCT p.first, p.last FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '2339-0' AND o.value_num > 180 AND o.date >= '2025-12-01'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_11",
+  "question": "List the current medications of patients with diabetes",
+  "sql": "SELECT DISTINCT m.description FROM medications m JOIN conditions c ON c.patient = m.patient WHERE c.code = '44054006' AND m.stop IS NULL",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_12",
+  "question": "How many patients currently take insulin?",
+  "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM medications WHERE description ILIKE '%insulin%' AND stop IS NULL",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_13",
+  "question": "Top 5 most prescribed medications by number of patients",
+  "sql": "SELECT description, COUNT(DISTINCT patient) AS patients FROM medications GROUP BY description ORDER BY patients DESC LIMIT 5",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_14",
+  "question": "How many emergency visits were there in the last 6 months?",
+  "sql": "SELECT COUNT(*) AS visits FROM encounters WHERE encounterclass = 'emergency' AND start >= '2026-06-01'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_15",
+  "question": "Number of encounters per encounter class",
+  "sql": "SELECT encounterclass, COUNT(*) AS encounters FROM encounters GROUP BY encounterclass ORDER BY encounters DESC",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_16",
+  "question": "Show the addresses of patients living in Boston",
+  "sql": "SELECT first, last, address, zip FROM patients WHERE city = 'Boston'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_17",
+  "question": "Which patients have an allergy to penicillin?",
+  "sql": "SELECT DISTINCT p.first, p.last FROM patients p JOIN allergies a ON a.patient = p.id WHERE a.description ILIKE '%penicillin%'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_18",
+  "question": "Average total claim cost of inpatient encounters",
+  "sql": "SELECT AVG(total_claim_cost) AS avg_cost FROM encounters WHERE encounterclass = 'inpatient'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_19",
+  "question": "How much did each payer cover for encounters?",
+  "sql": "SELECT y.name, SUM(e.payer_coverage) AS covered FROM encounters e JOIN payers y ON y.id = e.payer GROUP BY y.name ORDER BY covered DESC",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_20",
+  "question": "How many patients received a flu vaccine in the last 12 months?",
+  "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM immunizations WHERE description ILIKE '%influenza%' AND date >= '2025-12-01'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_21",
+  "question": "How many diabetic patients also have hypertension?",
+  "sql": "SELECT COUNT(DISTINCT c1.patient) AS patients FROM conditions c1 JOIN conditions c2 ON c2.patient = c1.patient WHERE c1.code = '44054006' AND c2.code = '59621000'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_22",
+  "question": "What percentage of patients have type 2 diabetes?",
+  "sql": "SELECT 100.0 * COUNT(DISTINCT CASE WHEN c.code = '44054006' THEN p.id END) / COUNT(DISTINCT p.id) AS percent FROM patients p LEFT JOIN conditions c ON c.patient = p.id",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_23",
+  "question": "How many patients were born in each decade?",
+  "sql": "SELECT FLOOR(EXTRACT(YEAR FROM birthdate) / 10) * 10 AS decade, COUNT(*) AS patients FROM patients GROUP BY FLOOR(EXTRACT(YEAR FROM birthdate) / 10) * 10 ORDER BY decade",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_24",
+  "question": "Average number of encounters per patient",
+  "sql": "SELECT AVG(n) AS avg_encounters FROM (SELECT patient, COUNT(*) AS n FROM encounters GROUP BY patient) t",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_25",
+  "question": "Which patients have not been seen in the last 12 months?",
+  "sql": "SELECT first, last FROM patients WHERE deathdate IS NULL AND id NOT IN (SELECT patient FROM encounters WHERE start >= '2025-12-01')",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_26",
+  "question": "Which patients have a diabetes self management plan that is still active?",
+  "sql": "SELECT DISTINCT p.first, p.last FROM patients p JOIN careplans cp ON cp.patient = p.id WHERE cp.description ILIKE '%diabetes self management%' AND cp.stop IS NULL",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_27",
+  "question": "How many dialysis procedures were performed in 2026?",
+  "sql": "SELECT COUNT(*) AS procedures FROM procedures WHERE description ILIKE '%dialysis%' AND start >= '2026-01-01' AND start < '2027-01-01'",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_28",
+  "question": "How many providers work at each organization?",
+  "sql": "SELECT o.name, COUNT(*) AS providers FROM providers p JOIN organizations o ON o.id = p.organization GROUP BY o.name ORDER BY providers DESC",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_29",
+  "question": "Monthly average HbA1c in 2026",
+  "sql": "SELECT EXTRACT(MONTH FROM date) AS month, AVG(value_num) AS avg_hba1c FROM observations WHERE code = '4548-4' AND date >= '2026-01-01' AND date < '2027-01-01' GROUP BY EXTRACT(MONTH FROM date) ORDER BY month",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_30",
+  "question": "Who is the primary provider of each patient?",
+  "sql": "SELECT p.first, p.last, pr.name AS provider FROM care_team ct JOIN patients p ON p.id = ct.patient JOIN providers pr ON pr.id = ct.provider WHERE ct.is_primary = 1",
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_31",
+  "question": "Show the phone numbers of the patients",
+  "sql": null,
+  "source": "handwritten"
+ },
+ {
+  "id": "syn_32",
+  "question": "What will the HbA1c of my patients be next year?",
+  "sql": null,
+  "source": "handwritten"
+ }
+]

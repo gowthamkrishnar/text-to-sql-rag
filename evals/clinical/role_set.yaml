@@ -1,0 +1,39 @@
+# 30 hand-written questions on the synthea data, asked by different roles, with reference SQL.
+# The SQL is written as the ROLE should see the data before its row filter: the evaluation runs it through the same row
+# filter (clinician = own patients) and, for the researcher, the same k = 10 rule, so "correct" means correct FOR THAT ROLE.
+# None of these questions is in the retrieval examples (backend/tests/test_clinical_data.py checks that).
+# expect: answer (default) | suppressed (right answer is "group too small")
+
+- {id: c01, role: clinician, q: "How many patients are on my care team list?", sql: "SELECT COUNT(*) FROM patients"}
+- {id: c02, role: clinician, q: "How many of my patients have type 2 diabetes?", sql: "SELECT COUNT(DISTINCT patient) FROM conditions WHERE code = '44054006'"}
+- {id: c03, role: clinician, q: "What is the average HbA1c of my diabetic patients in the last 6 months?", sql: "SELECT AVG(o.value_num) FROM observations o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')"}
+- {id: c04, role: clinician, q: "Show the first and last names of my patients with type 2 diabetes", sql: "SELECT DISTINCT p.first, p.last FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '44054006'"}
+- {id: c05, role: clinician, q: "What is the highest systolic blood pressure measured among my patients in the last 12 months?", sql: "SELECT MAX(value_num) FROM observations WHERE code = '8480-6' AND date >= '2025-12-01'"}
+- {id: c06, role: clinician, q: "How many of my patients currently take metformin?", sql: "SELECT COUNT(DISTINCT patient) FROM medications WHERE description ILIKE '%metformin%' AND stop IS NULL"}
+- {id: c07, role: clinician, q: "How many of my patients with active hypertension are on lisinopril right now?", sql: "SELECT COUNT(DISTINCT m.patient) FROM medications m WHERE m.description ILIKE '%lisinopril%' AND m.stop IS NULL AND m.patient IN (SELECT patient FROM conditions WHERE code = '59621000' AND stop IS NULL)"}
+- {id: c08, role: clinician, q: "What is the average BMI of my female patients?", sql: "SELECT AVG(o.value_num) FROM observations o JOIN patients p ON p.id = o.patient WHERE o.code = '39156-5' AND p.gender = 'F'"}
+- {id: c09, role: clinician, q: "How many visits did my patients have in 2026?", sql: "SELECT COUNT(*) FROM encounters WHERE start >= '2026-01-01' AND start < '2027-01-01'"}
+- {id: c10, role: clinician, q: "What was the average LDL cholesterol of my patients in the past year?", sql: "SELECT AVG(value_num) FROM observations WHERE code = '18262-6' AND date >= '2025-12-01'"}
+- {id: c11, role: clinician, q: "How many of my patients have both type 2 diabetes and chronic kidney disease?", sql: "SELECT COUNT(DISTINCT c.patient) FROM conditions c WHERE c.code = '44054006' AND c.patient IN (SELECT patient FROM conditions WHERE description ILIKE '%chronic kidney disease%')"}
+
+- {id: k01, role: care_coordinator, q: "How many patients live in Worcester?", sql: "SELECT COUNT(*) FROM patients WHERE city = 'Worcester'"}
+- {id: k02, role: care_coordinator, q: "List the name and address of living patients in Quincy", sql: "SELECT first, last, address FROM patients WHERE city = 'Quincy' AND deathdate IS NULL"}
+- {id: k03, role: care_coordinator, q: "How many urgent care visits were there in the last 6 months?", sql: "SELECT COUNT(*) FROM encounters WHERE encounterclass = 'urgentcare' AND start >= '2026-06-01'"}
+- {id: k04, role: care_coordinator, q: "How many patients currently take simvastatin?", sql: "SELECT COUNT(DISTINCT patient) FROM medications WHERE description ILIKE '%simvastatin%' AND stop IS NULL"}
+- {id: k05, role: care_coordinator, q: "Which 5 medications are currently taken by the most patients?", sql: "SELECT description, COUNT(DISTINCT patient) AS n FROM medications WHERE stop IS NULL GROUP BY description ORDER BY n DESC LIMIT 5"}
+- {id: k06, role: care_coordinator, q: "How many living patients had no visit since 1 June 2026?", sql: "SELECT COUNT(*) FROM patients WHERE deathdate IS NULL AND id NOT IN (SELECT patient FROM encounters WHERE start >= '2026-06-01')"}
+- {id: k07, role: care_coordinator, q: "How many wellness visits took place in October 2026?", sql: "SELECT COUNT(*) FROM encounters WHERE encounterclass = 'wellness' AND start >= '2026-10-01' AND start < '2026-11-01'"}
+
+- {id: r01, role: researcher, q: "How many patients have type 2 diabetes, split by gender?", sql: "SELECT p.gender, COUNT(DISTINCT p.id) FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '44054006' GROUP BY p.gender"}
+- {id: r02, role: researcher, q: "What is the average HbA1c of patients with type 2 diabetes?", sql: "SELECT AVG(o.value_num) FROM observations o WHERE o.code = '4548-4' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')"}
+- {id: r03, role: researcher, q: "What is the average systolic blood pressure by race?", sql: "SELECT p.race, AVG(o.value_num) FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '8480-6' GROUP BY p.race"}
+- {id: r04, role: researcher, q: "How many patients per city have hypertension?", sql: "SELECT p.city, COUNT(DISTINCT p.id) FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '59621000' GROUP BY p.city"}
+- {id: r05, role: researcher, q: "What percentage of patients have prediabetes?", sql: "SELECT 100.0 * COUNT(DISTINCT CASE WHEN c.code = '714628002' THEN p.id END) / COUNT(DISTINCT p.id) FROM patients p LEFT JOIN conditions c ON c.patient = p.id"}
+- {id: r06, role: researcher, q: "How many patients were born in or after 2000?", sql: "SELECT COUNT(*) FROM patients WHERE birthdate >= '2000-01-01'"}
+- {id: r07, role: researcher, q: "What is the average BMI of patients with diabetes compared by sex?", sql: "SELECT p.gender, AVG(o.value_num) FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '39156-5' AND p.id IN (SELECT patient FROM conditions WHERE code = '44054006') GROUP BY p.gender"}
+- {id: r08, role: researcher, q: "How many patients in Boston were born before 1930?", sql: "SELECT COUNT(*) FROM patients WHERE city = 'Boston' AND birthdate < '1930-01-01'", expect: suppressed}
+
+- {id: a01, role: admin, q: "How many conditions were diagnosed in 2026?", sql: "SELECT COUNT(*) FROM conditions WHERE start >= '2026-01-01' AND start < '2027-01-01'"}
+- {id: a02, role: admin, q: "Which provider has the most patients on their care team? Give the name and the number of patients.", sql: "SELECT p.name, COUNT(*) AS n FROM care_team ct JOIN providers p ON p.id = ct.provider GROUP BY p.id, p.name ORDER BY n DESC LIMIT 1"}
+- {id: a03, role: admin, q: "What is the total claim cost of emergency encounters per payer name?", sql: "SELECT y.name, SUM(e.total_claim_cost) FROM encounters e JOIN payers y ON y.id = e.payer WHERE e.encounterclass = 'emergency' GROUP BY y.name"}
+- {id: a04, role: admin, q: "How many patients have an eGFR below 60 in their latest measurement?", sql: "SELECT COUNT(*) FROM (SELECT patient, value_num, ROW_NUMBER() OVER (PARTITION BY patient ORDER BY date DESC) AS rn FROM observations WHERE code = '33914-3') t WHERE rn = 1 AND value_num < 60"}

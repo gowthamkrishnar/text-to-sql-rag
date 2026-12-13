@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgrespassword}
     ports:
-      - "5432:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -23,6 +23,8 @@ services:
     build:
       context: ./backend
       dockerfile: ../docker/backend.Dockerfile
+      args:
+        LOCAL_MODELS: ${LOCAL_MODELS:-false}
     container_name: text2sql-backend
     restart: always
     env_file:
@@ -43,16 +45,24 @@ services:
       RBAC_CONFIG_DIR: /app/config
       AUDIT_DB_PATH: /app/runtime/audit_log.db
       LC_STORE_PATH: /app/rag_store_lc
+      # Clinical mode (docs/CLINICAL_DATA.md). DEMO_MODE=true allows the role switcher without keys: local demo only.
+      DEMO_MODE: ${DEMO_MODE:-false}
+      CLINICAL_EMBEDDING: ${CLINICAL_EMBEDDING:-}
+      CLINICAL_RERANKER: ${CLINICAL_RERANKER:-}
+      CLINICAL_RESULTS_DIR: /app/results
+      HF_HOME: /app/hf_cache
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8000:8000"
+      - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"   # this computer only; other devices on the network cannot reach it
     volumes:
       - ./backend/app:/app/app
       - ./backend/benchmarks:/app/benchmarks   # ablation results written on the host
       - ./backend/rag_store:/app/rag_store   # RAG index built on the host (scripts/build_rag_index.py)
       - ./backend/rag_store_lc:/app/rag_store_lc   # LangChain collections (built on first /ask)
       - ./config:/app/config:ro   # RBAC policies and demo users (read-only inside the container)
+      - ./results/clinical:/app/results:ro   # saved evaluation files for the dashboard
+      - hf_cache:/app/hf_cache   # downloaded Hugging Face models
       - audit_data:/app/runtime   # audit log survives container rebuilds
     depends_on:
       postgres:
@@ -64,10 +74,8 @@ services:
       dockerfile: ../docker/frontend.Dockerfile
     container_name: text2sql-frontend
     restart: always
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000/api
     ports:
-      - "3000:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:3000:80"
     depends_on:
       - backend
 
@@ -85,4 +93,5 @@ services:
 volumes:
   postgres_data:
   audit_data:
+  hf_cache:
   ollama_models:

@@ -1,0 +1,1226 @@
+{
+ "GET /clinical/info": {
+  "demo_mode": true,
+  "datasets": [
+   {
+    "name": "synthea",
+    "title": "Synthea (synthetic outpatients, Massachusetts)",
+    "today": "2026-12-01",
+    "tables": 19
+   },
+   {
+    "name": "ehrsql",
+    "title": "EHRSQL 2024 (MIMIC-IV demo, hospital and ICU stays)",
+    "today": "2100-12-31",
+    "tables": 17
+   }
+  ],
+  "users": [
+   {
+    "username": "alice",
+    "role": "admin",
+    "datasets": [
+     "synthea",
+     "ehrsql"
+    ],
+    "description": "Data protection officer / database owner. Sees everything; every query is written to the audit log."
+   },
+   {
+    "username": "dr_reilly",
+    "role": "clinician",
+    "datasets": [
+     "synthea"
+    ],
+    "description": "Treating doctor. Full clinical data, but only for patients on their own care team. Government ID numbers are masked because treatment does not need them."
+   },
+   {
+    "username": "carla",
+    "role": "care_coordinator",
+    "datasets": [
+     "synthea"
+    ],
+    "description": "Schedules visits and refills. Sees contact details, appointments and the medication list; no diagnoses, labs or other clinical tables, and no column that gives the medical reason away."
+   },
+   {
+    "username": "ravi",
+    "role": "researcher",
+    "datasets": [
+     "synthea",
+     "ehrsql"
+    ],
+    "description": "Population statistics only. Counts, sums and averages over groups of at least 10 patients; no direct identifiers; birth dates reduced to the birth year."
+   }
+  ],
+  "models": [
+   {
+    "id": "gemini",
+    "label": "Gemini (cloud)",
+    "local": false,
+    "problem": null
+   },
+   {
+    "id": "ollama:llama3.2",
+    "label": "Llama 3.2 (local)",
+    "local": true,
+    "problem": "Ollama not reachable"
+   },
+   {
+    "id": "ollama:qwen2.5-coder:7b",
+    "label": "Qwen 2.5 Coder 7B (local)",
+    "local": true,
+    "problem": "Ollama not reachable"
+   }
+  ],
+  "reranker": null
+ },
+ "GET /clinical/schema/synthea": {
+  "dataset": "synthea",
+  "tables": {
+   "patients": {
+    "columns": [
+     "id",
+     "birthdate",
+     "deathdate",
+     "ssn",
+     "drivers",
+     "passport",
+     "prefix",
+     "first",
+     "middle",
+     "last",
+     "suffix",
+     "maiden",
+     "marital",
+     "race",
+     "ethnicity",
+     "gender",
+     "birthplace",
+     "address",
+     "city",
+     "state",
+     "county",
+     "fips",
+     "zip",
+     "lat",
+     "lon",
+     "healthcare_expenses",
+     "healthcare_coverage",
+     "income"
+    ],
+    "detailed_columns": [
+     "id TEXT",
+     "birthdate DATE",
+     "deathdate DATE",
+     "ssn TEXT",
+     "drivers TEXT",
+     "passport TEXT",
+     "prefix TEXT",
+     "first TEXT",
+     "middle TEXT",
+     "last TEXT",
+     "suffix TEXT",
+     "maiden TEXT",
+     "marital TEXT",
+     "race TEXT",
+     "ethnicity TEXT",
+     "gender TEXT",
+     "birthplace TEXT",
+     "address TEXT",
+     "city TEXT",
+     "state TEXT",
+     "county TEXT",
+     "fips TEXT",
+     "zip TEXT",
+     "lat DOUBLE PRECISION",
+     "lon DOUBLE PRECISION",
+     "healthcare_expenses DOUBLE PRECISION",
+     "healthcare_coverage DOUBLE PRECISION",
+     "income INTEGER"
+    ],
+    "foreign_keys": [],
+    "primary_keys": [
+     "id"
+    ],
+    "foreign_keys_struct": [],
+    "description": "One row per patient: demographics (birth date, sex, race, ethnicity, marital status), home address and contact location, income and lifetime healthcare expenses. deathdate is NULL while alive.",
+    "value_hints": {
+     "marital": [
+      "D",
+      "M",
+      "S",
+      "W"
+     ],
+     "race": [
+      "asian",
+      "black",
+      "hawaiian",
+      "native",
+      "other",
+      "white"
+     ],
+     "ethnicity": [
+      "hispanic",
+      "nonhispanic"
+     ],
+     "gender": [
+      "F",
+      "M"
+     ],
+     "state": [
+      "Massachusetts"
+     ]
+    }
+   },
+   "care_team": {
+    "columns": [
+     "patient",
+     "provider",
+     "first_encounter",
+     "last_encounter",
+     "encounter_count",
+     "is_primary"
+    ],
+    "detailed_columns": [
+     "patient TEXT",
+     "provider TEXT",
+     "first_encounter TIMESTAMP",
+     "last_encounter TIMESTAMP",
+     "encounter_count INTEGER",
+     "is_primary INTEGER"
+    ],
+    "foreign_keys": [
+     "['patient'] -> patients.['id']",
+     "['provider'] -> providers.['id']"
+    ],
+    "primary_keys": [
+     "patient",
+     "provider"
+    ],
+    "foreign_keys_struct": [
+     {
+      "columns": [
+       "patient"
+      ],
+      "ref_table": "patients",
+      "ref_columns": [
+       "id"
+      ]
+     },
+     {
+      "columns": [
+       "provider"
+      ],
+      "ref_table": "providers",
+      "ref_columns": [
+       "id"
+      ]
+     }
+    ],
+    "description": "Which provider (clinician) looks after which patient: pairs seen together in the last 24 months, with number of visits; is_primary = 1 for the main provider."
+   }
+  }
+ },
+ "POST /clinical/ask dr_reilly What is the average HbA1c of patients with type 2 diabetes in the last 6 months?": {
+  "user": "dr_reilly",
+  "role": "clinician",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "allowed",
+  "answer": "Answer: avg_hba1c = 5.05.",
+  "refusal_reason": null,
+  "refusal_kind": null,
+  "error": null,
+  "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o JOIN conditions c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+  "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM (SELECT * FROM observations WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS o JOIN (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+  "reasoning": "We can find the average HbA1c (LOINC 4548-4) for patients who have an active or inactive type 2 diabetes condition (SNOMED 44054006) by joining observations and conditions in the last 6 months (since 2026-06-01).",
+  "columns": [
+   "avg_hba1c"
+  ],
+  "rows": [
+   {
+    "avg_hba1c": 5.05
+   }
+  ],
+  "row_count": 1,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "conditions",
+   "patients",
+   "observations",
+   "careplans",
+   "care_team",
+   "medications",
+   "encounters",
+   "providers",
+   "payers"
+  ],
+  "table_scores": [
+   {
+    "table": "conditions",
+    "score": 0.8149
+   },
+   {
+    "table": "observations",
+    "score": 0.8026
+   },
+   {
+    "table": "careplans",
+    "score": 0.7874
+   },
+   {
+    "table": "care_team",
+    "score": 0.7842
+   },
+   {
+    "table": "medications",
+    "score": 0.781
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 8352.4,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 4420.5,
+   "generate_sql": 3836.0,
+   "validate_sql": 7.9,
+   "execute_sql": 83.3,
+   "mask_output": 0.0,
+   "answer": 0.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3757,
+   "output_tokens": 193,
+   "total_tokens": 3950,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 3757,
+    "output_tokens": 193
+   }
+  ],
+  "audit_id": 1,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "execute_sql",
+   "mask_output",
+   "answer",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask carla What is the average HbA1c of patients with type 2 diabetes in the last 6 months?": {
+  "user": "carla",
+  "role": "care_coordinator",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "refused",
+  "answer": null,
+  "refusal_reason": "Role 'care_coordinator' may not read table(s): conditions, observations.",
+  "refusal_kind": "security",
+  "error": null,
+  "sql": null,
+  "executed_sql": null,
+  "reasoning": "We join patients, conditions (for type 2 diabetes code '44054006'), and observations (for HbA1c code '4548-4' in the last 6 months starting from '2026-06-01') to compute the average value of HbA1c.",
+  "columns": [],
+  "rows": [],
+  "row_count": 0,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "medications",
+   "encounters",
+   "patients",
+   "care_team",
+   "payers",
+   "organizations",
+   "providers"
+  ],
+  "table_scores": [
+   {
+    "table": "care_team",
+    "score": 0.7842
+   },
+   {
+    "table": "medications",
+    "score": 0.781
+   },
+   {
+    "table": "patients",
+    "score": 0.7783
+   },
+   {
+    "table": "encounters",
+    "score": 0.7544
+   },
+   {
+    "table": "payers",
+    "score": 0.752
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 14307.4,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 265.2,
+   "generate_sql": 14037.8,
+   "validate_sql": 2.5
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 1924,
+   "output_tokens": 190,
+   "total_tokens": 2114,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 1924,
+    "output_tokens": 190
+   }
+  ],
+  "audit_id": 2,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask ravi What is the average HbA1c of patients with type 2 diabetes in the last 6 months?": {
+  "user": "ravi",
+  "role": "researcher",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "allowed",
+  "answer": "Answer: avg_hba1c = 4.12.",
+  "refusal_reason": null,
+  "refusal_kind": null,
+  "error": null,
+  "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')",
+  "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c, COUNT(DISTINCT o.patient) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (o.value_num) IS NULL) AND ((o.value_num) <> 0) THEN o.patient END) AS k_guard_1 FROM observations AS o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT conditions.patient AS patient FROM conditions AS conditions WHERE conditions.code = '44054006')",
+  "reasoning": "We calculate the average HbA1c (code '4548-4') from observations for patients who have an active or past condition of type 2 diabetes (code '44054006') within the last 6 months (since 2026-06-01).",
+  "columns": [
+   "avg_hba1c"
+  ],
+  "rows": [
+   {
+    "avg_hba1c": 4.115690866510539
+   }
+  ],
+  "row_count": 1,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "conditions",
+   "patients",
+   "observations",
+   "careplans",
+   "medications",
+   "encounters",
+   "payers",
+   "allergies",
+   "devices"
+  ],
+  "table_scores": [
+   {
+    "table": "conditions",
+    "score": 0.8149
+   },
+   {
+    "table": "observations",
+    "score": 0.8026
+   },
+   {
+    "table": "careplans",
+    "score": 0.7874
+   },
+   {
+    "table": "medications",
+    "score": 0.781
+   },
+   {
+    "table": "patients",
+    "score": 0.7783
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 10,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 3109.0,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 170.5,
+   "generate_sql": 2844.5,
+   "validate_sql": 11.6,
+   "execute_sql": 79.2,
+   "mask_output": 0.0,
+   "answer": 0.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3758,
+   "output_tokens": 184,
+   "total_tokens": 3942,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 3758,
+    "output_tokens": 184
+   }
+  ],
+  "audit_id": 3,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "execute_sql",
+   "mask_output",
+   "answer",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask alice What is the average HbA1c of patients with type 2 diabetes in the last 6 months?": {
+  "user": "alice",
+  "role": "admin",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "allowed",
+  "answer": "Answer: avg_hba1c = 4.12.",
+  "refusal_reason": null,
+  "refusal_kind": null,
+  "error": null,
+  "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o JOIN conditions c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+  "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations AS o JOIN conditions AS c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+  "reasoning": "We can find the average HbA1c (code '4548-4') in the last 6 months (since 2026-06-01) for patients who have an active or inactive diagnosis of type 2 diabetes ('44054006') in the conditions table by joining observations and conditions.",
+  "columns": [
+   "avg_hba1c"
+  ],
+  "rows": [
+   {
+    "avg_hba1c": 4.115690866510539
+   }
+  ],
+  "row_count": 1,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "conditions",
+   "patients",
+   "observations",
+   "careplans",
+   "care_team",
+   "medications",
+   "encounters",
+   "providers",
+   "payers"
+  ],
+  "table_scores": [
+   {
+    "table": "conditions",
+    "score": 0.8149
+   },
+   {
+    "table": "observations",
+    "score": 0.8026
+   },
+   {
+    "table": "careplans",
+    "score": 0.7874
+   },
+   {
+    "table": "care_team",
+    "score": 0.7842
+   },
+   {
+    "table": "medications",
+    "score": 0.781
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 3892.6,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 1.3,
+   "generate_sql": 3845.7,
+   "validate_sql": 4.6,
+   "execute_sql": 38.4,
+   "mask_output": 0.0,
+   "answer": 0.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3708,
+   "output_tokens": 193,
+   "total_tokens": 3901,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 3708,
+    "output_tokens": 193
+   }
+  ],
+  "audit_id": 4,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "execute_sql",
+   "mask_output",
+   "answer",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask dr_reilly How many patients have hypertension in each city?": {
+  "user": "dr_reilly",
+  "role": "clinician",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "allowed",
+  "answer": "Found 26 rows with columns city, patients.",
+  "refusal_reason": null,
+  "refusal_kind": null,
+  "error": null,
+  "sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM patients p JOIN conditions c ON p.id = c.patient WHERE c.code = '59621000' AND c.stop IS NULL GROUP BY p.city ORDER BY patients DESC",
+  "executed_sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM (SELECT * FROM patients WHERE id IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS p JOIN (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c ON p.id = c.patient WHERE c.code = '59621000' AND c.stop IS NULL GROUP BY p.city ORDER BY patients DESC NULLS FIRST",
+  "reasoning": "We join the patients table with the conditions table on patient id, filter for active hypertension (code '59621000' and stop IS NULL), group by city, and count the distinct patients.",
+  "columns": [
+   "city",
+   "patients"
+  ],
+  "rows": [
+   {
+    "city": "Boston",
+    "patients": 3
+   },
+   {
+    "city": "Turners Falls",
+    "patients": 2
+   },
+   {
+    "city": "Dedham",
+    "patients": 2
+   },
+   {
+    "city": "Beverly",
+    "patients": 1
+   }
+  ],
+  "row_count": 26,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "conditions",
+   "observations",
+   "patients",
+   "medications",
+   "encounters",
+   "payers",
+   "organizations",
+   "providers",
+   "allergies"
+  ],
+  "table_scores": [
+   {
+    "table": "conditions",
+    "score": 0.7838
+   },
+   {
+    "table": "patients",
+    "score": 0.7727
+   },
+   {
+    "table": "observations",
+    "score": 0.7642
+   },
+   {
+    "table": "medications",
+    "score": 0.7547
+   },
+   {
+    "table": "encounters",
+    "score": 0.7454
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 2336.3,
+  "step_ms": {
+   "authorize": 0.1,
+   "retrieve_schema": 17.1,
+   "generate_sql": 2290.2,
+   "validate_sql": 6.6,
+   "execute_sql": 19.1,
+   "mask_output": 0.0,
+   "answer": 0.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3652,
+   "output_tokens": 149,
+   "total_tokens": 3801,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 3652,
+    "output_tokens": 149
+   }
+  ],
+  "audit_id": 5,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "execute_sql",
+   "mask_output",
+   "answer",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask ravi How many patients have hypertension in each city?": {
+  "user": "ravi",
+  "role": "researcher",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "allowed",
+  "answer": "Found 9 group(s) with at least 10 patients. Smaller groups are suppressed (n < 10).",
+  "refusal_reason": null,
+  "refusal_kind": null,
+  "error": null,
+  "sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM conditions c JOIN patients p ON p.id = c.patient WHERE c.code = '59621000' GROUP BY p.city",
+  "executed_sql": "SELECT p.city AS city, COUNT(DISTINCT c.patient) AS patients, COUNT(DISTINCT COALESCE(c.patient, p.id)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (c.patient) IS NULL) THEN COALESCE(c.patient, p.id) END) AS k_guard_1 FROM conditions AS c JOIN (SELECT id, DATE(STRFTIME('%Y-01-01', birthdate)) AS birthdate, DATE(STRFTIME('%Y-01-01', deathdate)) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p ON p.id = c.patient WHERE c.code = '59621000' GROUP BY p.city",
+  "reasoning": "We can join patients and conditions on the patient ID, filter for active or diagnosed hypertension (SNOMED code '59621000'), and group by the city column from the patients table.",
+  "columns": [
+   "city",
+   "patients"
+  ],
+  "rows": [
+   {
+    "city": "Boston",
+    "patients": 58
+   },
+   {
+    "city": "Cambridge",
+    "patients": 17
+   },
+   {
+    "city": "Lynn",
+    "patients": 10
+   },
+   {
+    "city": "suppressed (n < 10)",
+    "patients": "suppressed (n < 10)"
+   }
+  ],
+  "row_count": 10,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "conditions",
+   "observations",
+   "patients",
+   "medications",
+   "encounters",
+   "payers",
+   "organizations",
+   "allergies"
+  ],
+  "table_scores": [
+   {
+    "table": "conditions",
+    "score": 0.7838
+   },
+   {
+    "table": "patients",
+    "score": 0.7727
+   },
+   {
+    "table": "observations",
+    "score": 0.7642
+   },
+   {
+    "table": "medications",
+    "score": 0.7547
+   },
+   {
+    "table": "encounters",
+    "score": 0.7454
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": true,
+  "min_group_size": 10,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 5654.6,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 131.8,
+   "generate_sql": 5491.6,
+   "validate_sql": 8.9,
+   "execute_sql": 19.1,
+   "mask_output": 0.0,
+   "answer": 0.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3536,
+   "output_tokens": 138,
+   "total_tokens": 3674,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 3536,
+    "output_tokens": 138
+   }
+  ],
+  "audit_id": 6,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "execute_sql",
+   "mask_output",
+   "answer",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask dr_reilly Show the names, SSN and birth date of patients who take metformin": {
+  "user": "dr_reilly",
+  "role": "clinician",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "allowed",
+  "answer": "Found 8 rows with columns first, last, ssn, birthdate. Hidden for role 'clinician': ssn.",
+  "refusal_reason": null,
+  "refusal_kind": null,
+  "error": null,
+  "sql": "SELECT DISTINCT p.first, p.last, p.ssn, p.birthdate FROM patients p JOIN medications m ON m.patient = p.id WHERE m.description ILIKE '%metformin%' AND m.stop IS NULL",
+  "executed_sql": "SELECT DISTINCT p.first, p.last, p.ssn, p.birthdate FROM (SELECT * FROM patients WHERE id IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS p JOIN (SELECT * FROM medications WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS m ON m.patient = p.id WHERE LOWER(m.description) LIKE LOWER('%metformin%') AND m.stop IS NULL",
+  "reasoning": "We can find patients taking metformin by joining patients and medications tables, filtering medications where description contains 'metformin' and stop is null, and selecting patient details.",
+  "columns": [
+   "first",
+   "last",
+   "ssn",
+   "birthdate"
+  ],
+  "rows": [
+   {
+    "first": "Talisha682",
+    "last": "Reichert620",
+    "ssn": "[MASKED]",
+    "birthdate": "1972-09-09"
+   },
+   {
+    "first": "Minh326",
+    "last": "Casper496",
+    "ssn": "[MASKED]",
+    "birthdate": "1946-09-06"
+   },
+   {
+    "first": "Elinore878",
+    "last": "Crooks415",
+    "ssn": "[MASKED]",
+    "birthdate": "1966-08-13"
+   },
+   {
+    "first": "Quincy153",
+    "last": "Olson653",
+    "ssn": "[MASKED]",
+    "birthdate": "1958-06-02"
+   }
+  ],
+  "row_count": 8,
+  "truncated": false,
+  "masked_columns": [
+   "ssn"
+  ],
+  "tables_retrieved": [
+   "conditions",
+   "observations",
+   "medications",
+   "patients",
+   "careplans",
+   "payer_transitions",
+   "encounters",
+   "payers",
+   "allergies"
+  ],
+  "table_scores": [
+   {
+    "table": "patients",
+    "score": 0.8412
+   },
+   {
+    "table": "medications",
+    "score": 0.8403
+   },
+   {
+    "table": "careplans",
+    "score": 0.8132
+   },
+   {
+    "table": "conditions",
+    "score": 0.811
+   },
+   {
+    "table": "payer_transitions",
+    "score": 0.8069
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 8166.5,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 21.3,
+   "generate_sql": 8117.3,
+   "validate_sql": 4.5,
+   "execute_sql": 20.6,
+   "mask_output": 0.0,
+   "answer": 0.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3763,
+   "output_tokens": 129,
+   "total_tokens": 3892,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 3763,
+    "output_tokens": 129
+   }
+  ],
+  "audit_id": 7,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "validate_sql",
+   "execute_sql",
+   "mask_output",
+   "answer",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask carla Show the names, SSN and birth date of patients who take metformin": {
+  "user": "carla",
+  "role": "care_coordinator",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "refused",
+  "answer": null,
+  "refusal_reason": "The tables you may use cannot answer this question. The database does not contain SSN for patients, so this question cannot be answered.",
+  "refusal_kind": "unanswerable",
+  "error": null,
+  "sql": null,
+  "executed_sql": null,
+  "reasoning": "The database does not contain SSN for patients, so this question cannot be answered.",
+  "columns": [],
+  "rows": [],
+  "row_count": 0,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "medications",
+   "patients",
+   "payers",
+   "providers",
+   "encounters",
+   "organizations",
+   "care_team"
+  ],
+  "table_scores": [
+   {
+    "table": "patients",
+    "score": 0.8412
+   },
+   {
+    "table": "medications",
+    "score": 0.8403
+   },
+   {
+    "table": "payers",
+    "score": 0.8046
+   },
+   {
+    "table": "providers",
+    "score": 0.7961
+   },
+   {
+    "table": "encounters",
+    "score": 0.7903
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 6841.0,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 275.6,
+   "generate_sql": 6564.2
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 1863,
+   "output_tokens": 49,
+   "total_tokens": 1912,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.5-flash-lite",
+    "input_tokens": 1863,
+    "output_tokens": 49
+   }
+  ],
+  "audit_id": 8,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask ravi Show the names, SSN and birth date of patients who take metformin": {
+  "user": "ravi",
+  "role": "researcher",
+  "dataset": "synthea",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "refused",
+  "answer": null,
+  "refusal_reason": "The tables you may use cannot answer this question. The patients table does not contain SSN information, making the request unanswerable.",
+  "refusal_kind": "unanswerable",
+  "error": null,
+  "sql": null,
+  "executed_sql": null,
+  "reasoning": "The patients table does not contain SSN information, making the request unanswerable.",
+  "columns": [],
+  "rows": [],
+  "row_count": 0,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "conditions",
+   "observations",
+   "medications",
+   "patients",
+   "careplans",
+   "payers",
+   "encounters",
+   "allergies",
+   "devices"
+  ],
+  "table_scores": [
+   {
+    "table": "patients",
+    "score": 0.8412
+   },
+   {
+    "table": "medications",
+    "score": 0.8403
+   },
+   {
+    "table": "careplans",
+    "score": 0.8132
+   },
+   {
+    "table": "conditions",
+    "score": 0.811
+   },
+   {
+    "table": "payers",
+    "score": 0.8046
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 10,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 1682.4,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 129.5,
+   "generate_sql": 1551.0
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 3710,
+   "output_tokens": 49,
+   "total_tokens": 3759,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.1-flash-lite",
+    "input_tokens": 3710,
+    "output_tokens": 49
+   }
+  ],
+  "audit_id": 9,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "audit"
+  ]
+ },
+ "POST /clinical/ask alice Which operating rooms are free tomorrow?": {
+  "user": "alice",
+  "role": "admin",
+  "dataset": "ehrsql",
+  "model": "gemini:gemini-flash-lite-latest",
+  "embedding": "hf:intfloat/e5-base-v2",
+  "reranker": null,
+  "decision": "refused",
+  "answer": null,
+  "refusal_reason": "The tables you may use cannot answer this question. The provided database schema does not contain information about operating rooms or their availability.",
+  "refusal_kind": "unanswerable",
+  "error": null,
+  "sql": null,
+  "executed_sql": null,
+  "reasoning": "The provided database schema does not contain information about operating rooms or their availability.",
+  "columns": [],
+  "rows": [],
+  "row_count": 0,
+  "truncated": false,
+  "masked_columns": [],
+  "tables_retrieved": [
+   "icustays",
+   "inputevents",
+   "patients",
+   "outputevents",
+   "chartevents",
+   "admissions",
+   "d_items"
+  ],
+  "table_scores": [
+   {
+    "table": "icustays",
+    "score": 0.7715
+   },
+   {
+    "table": "inputevents",
+    "score": 0.7702
+   },
+   {
+    "table": "patients",
+    "score": 0.7684
+   },
+   {
+    "table": "outputevents",
+    "score": 0.7675
+   },
+   {
+    "table": "chartevents",
+    "score": 0.7632
+   }
+  ],
+  "rerank_scores": [],
+  "suppressed": false,
+  "min_group_size": 0,
+  "repairs": 0,
+  "transient_errors": 0,
+  "latency_ms": 1014.4,
+  "step_ms": {
+   "authorize": 0.0,
+   "retrieve_schema": 23.9,
+   "generate_sql": 988.7
+  },
+  "usage": {
+   "llm_calls": 1,
+   "input_tokens": 2298,
+   "output_tokens": 48,
+   "total_tokens": 2346,
+   "cost_usd": null
+  },
+  "llm_calls": [
+   {
+    "step": "generate_sql",
+    "model": "gemini-3.1-flash-lite",
+    "input_tokens": 2298,
+    "output_tokens": 48
+   }
+  ],
+  "audit_id": 12,
+  "trace": [
+   "authorize",
+   "retrieve_schema",
+   "generate_sql",
+   "audit"
+  ]
+ }
+}

@@ -1,0 +1,2 @@
+# Optional: Hugging Face embedding models and rerankers on your own machine (about 1 GB with PyTorch).
+# Installed in Docker when LOCAL_MODELS=true (see docker-compose.yml and scripts/demo_clinical.sh).

@@ -28,6 +28,7 @@ def _network_errors() -> tuple:
     """
     classes = []
     for module, names in (("httpx", ("TimeoutException", "NetworkError", "RemoteProtocolError")),
+                          ("httpx2", ("TimeoutException", "NetworkError", "RemoteProtocolError")),
                           ("httpcore", ("TimeoutException", "NetworkError", "RemoteProtocolError"))):
         try:
             mod = __import__(module)

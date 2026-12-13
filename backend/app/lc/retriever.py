@@ -25,7 +25,7 @@ import logging
 import os
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from langchain_chroma import Chroma
@@ -76,6 +76,7 @@ class Retrieved:
     tables: List[str]                       # final tables for the prompt (retrieved + FK expansion, all allowed)
     table_scores: List[Tuple[str, float]]   # straight from the vector search
     examples: List[Dict[str, Any]]          # {question, sql, score}
+    rerank_scores: List[Tuple[str, float]] = field(default_factory=list)   # reranker's order, if one is used
 
 
 class LangChainRetriever:
@@ -84,9 +85,12 @@ class LangChainRetriever:
     def __init__(self, embeddings, schema: Dict[str, Dict[str, Any]], embed_name: str,
                  client=None, store_path: Optional[str] = None,
                  descriptions: Optional[Dict[str, str]] = None,
-                 examples: Optional[List[Dict[str, str]]] = None):
+                 examples: Optional[List[Dict[str, str]]] = None, reranker: Any = None, rerank_candidates: int = 12):
+        """`reranker` (app/lc/hf_models.Reranker) re-orders the first `rerank_candidates` tables of the vector search."""
         self.embeddings = embeddings
         self.schema = schema
+        self.reranker = reranker
+        self.rerank_candidates = rerank_candidates
         self.all_tables = sorted(schema)
         self.cards = build_cards(schema, descriptions or {})
         self.examples = examples if examples is not None else load_project_examples()
@@ -119,8 +123,9 @@ class LangChainRetriever:
             if self.example_store._collection.count() < len(self.examples):
                 docs = []
                 for ex in self.examples:
-                    used = tables_in_sql(ex["sql"])
-                    meta: Dict[str, Any] = {"kind": "example", "sql": ex["sql"], "tables": ",".join(sorted(used))}
+                    # sql None = an example of a question the database cannot answer (clinical mode)
+                    used = tables_in_sql(ex["sql"]) if ex["sql"] else set()
+                    meta: Dict[str, Any] = {"kind": "example", "sql": ex["sql"] or "", "tables": ",".join(sorted(used))}
                     meta.update({_flag(t): (t in used) for t in self.all_tables})
                     docs.append(Document(page_content=ex["question"], metadata=meta))
                 self.example_store.add_documents(docs, ids=[ex["id"] for ex in self.examples])
@@ -158,11 +163,18 @@ class LangChainRetriever:
         self.ensure_built()
         vec = self._embed_question(question)
 
+        wanted = max(table_k, self.rerank_candidates) if self.reranker else table_k
         hits = self.table_store.similarity_search_by_vector_with_relevance_scores(
-            vec, k=min(table_k, len(self.cards)), filter=table_filter(allowed))
+            vec, k=min(wanted, len(self.cards)), filter=table_filter(allowed))
         # This langchain-chroma method returns cosine DISTANCE (lower = closer); report similarity = 1 - distance
         scored = [(d.metadata["table"], round(1.0 - float(dist), 4)) for d, dist in hits]
-        top = [t for t, _ in scored]
+        reranked: List[Tuple[str, float]] = []
+        if self.reranker:
+            # A cross-encoder reads question and card together: slower than comparing vectors, usually more precise
+            names = [t for t, _ in scored]
+            marks = self.reranker.score(question, [self.cards[t] for t in names])
+            reranked = sorted(((t, round(float(m), 4)) for t, m in zip(names, marks)), key=lambda x: -x[1])
+        top = [t for t, _ in (reranked or scored)][:table_k]
         # Add tables needed to JOIN the retrieved ones (same rule as the old pipeline), but only allowed ones
         expanded = expand_tables(top, self.schema, max_tables)
         final = [t for t in expanded if allowed is None or t in allowed]
@@ -178,7 +190,7 @@ class LangChainRetriever:
                 examples.append({"question": d.page_content, "sql": d.metadata["sql"], "score": round(1.0 - float(dist), 4)})
                 if len(examples) == example_k:
                     break
-        return Retrieved(final, scored, examples)
+        return Retrieved(final, scored, examples, reranked)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -193,7 +205,7 @@ def get_retriever(provider: str, schema: Dict[str, Dict[str, Any]]) -> LangChain
     from app.lc.models import get_embeddings
     from app.services.schema_hints import load_descriptions
 
-    embed_name = (f"gemini_{settings.GEMINI_EMBEDDING_MODEL}" if provider == "gemini"
+    embed_name = (f"gemini_{settings.GEMINI_EMBEDDING_MODEL}" if provider.startswith("gemini")
                   else f"ollama_{settings.OLLAMA_EMBED_MODEL}")
     key = (embed_name, hashlib.sha256(json.dumps(sorted(schema)).encode()).hexdigest())
     with _retrievers_lock:
@@ -213,4 +225,5 @@ def reset_retrievers() -> None:
 def format_examples_for_prompt(examples: Sequence[Dict[str, Any]]) -> str:
     if not examples:
         return "(no solved examples available for the tables you may use)"
-    return "\n\n".join(f"Q: {e['question']}\nSQL: {e['sql'].strip().rstrip(';')};" for e in examples)
+    return "\n\n".join(f"Q: {e['question']}\n" + (f"SQL: {e['sql'].strip().rstrip(';')};" if e["sql"] else
+                                                   "answerable: false (these tables do not contain it)") for e in examples)

@@ -12,7 +12,35 @@ from app.services import query_cost
 
 logger = logging.getLogger(__name__)
 
+CLINICAL_SCHEMAS = {"synthea", "ehrsql"}
+
+
 class SQLExecutorService:
+    """
+    The default instance serves the demo database (schema public). Clinical mode creates its own instances with the
+    clinical login and `search_path` set to one dataset (app/clinical/service.py).
+    """
+
+    def __init__(self, engine=None, search_path: str = None):
+        self._engine = engine
+        self.search_path = search_path
+
+    @property
+    def engine(self):
+        return self._engine if self._engine is not None else reader_engine
+
+    def _outside(self, sql: str) -> bool:
+        """The old API has no roles, so it must never reach patient data, even if database rights were set wrongly."""
+        if self.search_path:
+            return False            # clinical queries were already checked by app/security/permissions.py
+        from app.security.sql_ast import parse
+        from sqlglot import exp
+
+        try:
+            return any((t.db or "").lower() in CLINICAL_SCHEMAS for t in parse(sql).find_all(exp.Table))
+        except Exception:
+            return any(name in sql.lower() for name in CLINICAL_SCHEMAS)
+
     def execute_query(self, raw_sql: str, confirm_expensive: bool = False) -> Dict[str, Any]:
         """
         Validates and executes a SQL query on PostgreSQL, returning structured
@@ -38,12 +66,17 @@ class SQLExecutorService:
                 "violation_type": "SQL_VALIDATION_ERROR"
             }
         
+        if self._outside(validated_sql):
+            return {"success": False, "blocked": True, "sql_query": raw_sql, "columns": [], "rows": [], "row_count": 0,
+                    "execution_time_ms": 0, "visualization": None, "violation_type": "CLINICAL_SCHEMA",
+                    "error": "Clinical data is only available through /clinical/ask, where roles are enforced."}
+
         max_rows = settings.QUERY_MAX_ROWS
         timeout_ms = settings.QUERY_TIMEOUT_MS
 
         try:
             # Closing the connection rolls the transaction back, which also clears the SET LOCAL.
-            with reader_engine.connect() as connection, self._limits(connection, timeout_ms):
+            with self.engine.connect() as connection, self._limits(connection, timeout_ms):
                 # The planner's estimate costs a millisecond and does not run the query
                 plan = self._estimate(connection, validated_sql)
                 limit = settings.QUERY_MAX_ESTIMATED_ROWS
@@ -69,7 +102,13 @@ class SQLExecutorService:
                 )
 
                 # Fetch metadata
-                columns = list(result.keys())
+                # Two output columns with the same name (SELECT a.code, b.code) would overwrite each other in the row dicts
+                columns = []
+                for name in result.keys():
+                    unique, n = name, 2
+                    while unique in columns:
+                        unique, n = f"{name}_{n}", n + 1
+                    columns.append(unique)
                 # One extra row tells us whether the result was cut
                 raw_rows = result.fetchmany(max_rows + 1)
                 truncated = len(raw_rows) > max_rows
@@ -157,6 +196,8 @@ class SQLExecutorService:
             # Must come before any query in the transaction
             connection.execute(text("SET TRANSACTION READ ONLY"))
             connection.execute(text(f"SET LOCAL statement_timeout = {int(timeout_ms)}"))
+            if self.search_path in CLINICAL_SCHEMAS:     # a fixed name, never text from a request
+                connection.execute(text(f"SET LOCAL search_path TO {self.search_path}"))
             yield
         elif connection.dialect.name == "sqlite":
             raw = connection.connection.dbapi_connection

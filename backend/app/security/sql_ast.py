@@ -15,9 +15,9 @@ from sqlglot import exp
 DIALECT = "postgres"
 
 
-def parse(sql: str) -> exp.Expression:
+def parse(sql: str, dialect: str = DIALECT) -> exp.Expression:
     """Parse exactly one statement. Raises sqlglot.errors.ParseError (or ValueError for 0 / 2+ statements)."""
-    statements = [s for s in sqlglot.parse(sql.strip().rstrip(";"), read=DIALECT) if s is not None]
+    statements = [s for s in sqlglot.parse(sql.strip().rstrip(";"), read=dialect) if s is not None]
     if len(statements) != 1:
         raise ValueError(f"expected one SQL statement, found {len(statements)}")
     return statements[0]
@@ -27,10 +27,10 @@ def cte_names(tree: exp.Expression) -> Set[str]:
     return {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
 
 
-def tables_in_sql(sql: str) -> Set[str]:
+def tables_in_sql(sql: str, dialect: str = DIALECT) -> Set[str]:
     """Real tables a query reads (CTE names are not tables). Empty set if the SQL does not parse."""
     try:
-        tree = parse(sql)
+        tree = parse(sql, dialect)
     except Exception:
         return set()
     ctes = cte_names(tree)

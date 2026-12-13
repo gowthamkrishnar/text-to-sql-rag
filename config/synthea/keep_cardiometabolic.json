@@ -1,0 +1,29 @@
+{
+  "name": "Keep patients with diabetes or hypertension",
+  "remarks": ["Synthea 'keep patients' module (-k): a patient is exported only if they reach the state named Keep.",
+              "SNOMED codes: 44054006 = type 2 diabetes mellitus, 59621000 = essential hypertension."],
+  "states": {
+    "Initial": {
+      "type": "Initial",
+      "name": "Initial",
+      "conditional_transition": [
+        {
+          "transition": "Keep",
+          "condition": {
+            "condition_type": "Or",
+            "conditions": [
+              {"condition_type": "Active Condition",
+               "codes": [{"system": "SNOMED-CT", "code": "44054006", "display": "Diabetes mellitus type 2 (disorder)"}]},
+              {"condition_type": "Active Condition",
+               "codes": [{"system": "SNOMED-CT", "code": "59621000", "display": "Essential hypertension (disorder)"}]}
+            ]
+          }
+        },
+        {"transition": "Terminal"}
+      ]
+    },
+    "Terminal": {"type": "Terminal", "name": "Terminal"},
+    "Keep": {"type": "Terminal", "name": "Keep"}
+  },
+  "gmf_version": 2
+}

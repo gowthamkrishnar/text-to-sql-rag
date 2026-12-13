@@ -1,0 +1,1297 @@
+{
+ "organizations": {
+  "columns": [
+   "id",
+   "name",
+   "address",
+   "city",
+   "state",
+   "zip",
+   "lat",
+   "lon",
+   "phone",
+   "revenue",
+   "utilization",
+   "npi"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "name TEXT",
+   "address TEXT",
+   "city TEXT",
+   "state TEXT",
+   "zip TEXT",
+   "lat DOUBLE PRECISION",
+   "lon DOUBLE PRECISION",
+   "phone TEXT",
+   "revenue DOUBLE PRECISION",
+   "utilization INTEGER",
+   "npi TEXT"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "Hospitals, clinics and practices: name, address, city, phone, revenue.",
+  "value_hints": {
+   "state": [
+    "MA"
+   ]
+  }
+ },
+ "providers": {
+  "columns": [
+   "id",
+   "organization",
+   "name",
+   "gender",
+   "speciality",
+   "address",
+   "city",
+   "state",
+   "zip",
+   "lat",
+   "lon",
+   "encounters",
+   "procedures",
+   "npi"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "organization TEXT",
+   "name TEXT",
+   "gender TEXT",
+   "speciality TEXT",
+   "address TEXT",
+   "city TEXT",
+   "state TEXT",
+   "zip TEXT",
+   "lat DOUBLE PRECISION",
+   "lon DOUBLE PRECISION",
+   "encounters INTEGER",
+   "procedures INTEGER",
+   "npi TEXT"
+  ],
+  "foreign_keys": [
+   "['organization'] -> organizations.['id']"
+  ],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "organization"
+    ],
+    "ref_table": "organizations",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Doctors and other clinicians: name, speciality, organization, city.",
+  "value_hints": {
+   "gender": [
+    "F",
+    "M"
+   ],
+   "speciality": [
+    "GENERAL PRACTICE"
+   ],
+   "state": [
+    "MA"
+   ]
+  }
+ },
+ "payers": {
+  "columns": [
+   "id",
+   "name",
+   "ownership",
+   "address",
+   "city",
+   "state_headquartered",
+   "zip",
+   "phone",
+   "amount_covered",
+   "amount_uncovered",
+   "revenue",
+   "covered_encounters",
+   "uncovered_encounters",
+   "covered_medications",
+   "uncovered_medications",
+   "covered_procedures",
+   "uncovered_procedures",
+   "covered_immunizations",
+   "uncovered_immunizations",
+   "unique_customers",
+   "qols_avg",
+   "member_months"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "name TEXT",
+   "ownership TEXT",
+   "address TEXT",
+   "city TEXT",
+   "state_headquartered TEXT",
+   "zip TEXT",
+   "phone TEXT",
+   "amount_covered DOUBLE PRECISION",
+   "amount_uncovered DOUBLE PRECISION",
+   "revenue DOUBLE PRECISION",
+   "covered_encounters INTEGER",
+   "uncovered_encounters INTEGER",
+   "covered_medications INTEGER",
+   "uncovered_medications INTEGER",
+   "covered_procedures INTEGER",
+   "uncovered_procedures INTEGER",
+   "covered_immunizations INTEGER",
+   "uncovered_immunizations INTEGER",
+   "unique_customers INTEGER",
+   "qols_avg DOUBLE PRECISION",
+   "member_months INTEGER"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "Insurance companies and programmes (Medicare, Medicaid, Aetna, ...) with covered amounts and members.",
+  "value_hints": {
+   "ownership": [
+    "GOVERNMENT",
+    "NO_INSURANCE",
+    "PRIVATE"
+   ]
+  }
+ },
+ "patients": {
+  "columns": [
+   "id",
+   "birthdate",
+   "deathdate",
+   "ssn",
+   "drivers",
+   "passport",
+   "prefix",
+   "first",
+   "middle",
+   "last",
+   "suffix",
+   "maiden",
+   "marital",
+   "race",
+   "ethnicity",
+   "gender",
+   "birthplace",
+   "address",
+   "city",
+   "state",
+   "county",
+   "fips",
+   "zip",
+   "lat",
+   "lon",
+   "healthcare_expenses",
+   "healthcare_coverage",
+   "income"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "birthdate DATE",
+   "deathdate DATE",
+   "ssn TEXT",
+   "drivers TEXT",
+   "passport TEXT",
+   "prefix TEXT",
+   "first TEXT",
+   "middle TEXT",
+   "last TEXT",
+   "suffix TEXT",
+   "maiden TEXT",
+   "marital TEXT",
+   "race TEXT",
+   "ethnicity TEXT",
+   "gender TEXT",
+   "birthplace TEXT",
+   "address TEXT",
+   "city TEXT",
+   "state TEXT",
+   "county TEXT",
+   "fips TEXT",
+   "zip TEXT",
+   "lat DOUBLE PRECISION",
+   "lon DOUBLE PRECISION",
+   "healthcare_expenses DOUBLE PRECISION",
+   "healthcare_coverage DOUBLE PRECISION",
+   "income INTEGER"
+  ],
+  "foreign_keys": [],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [],
+  "description": "One row per patient: demographics (birth date, sex, race, ethnicity, marital status), home address and contact location, income and lifetime healthcare expenses. deathdate is NULL while alive.",
+  "value_hints": {
+   "marital": [
+    "D",
+    "M",
+    "S",
+    "W"
+   ],
+   "race": [
+    "asian",
+    "black",
+    "hawaiian",
+    "native",
+    "other",
+    "white"
+   ],
+   "ethnicity": [
+    "hispanic",
+    "nonhispanic"
+   ],
+   "gender": [
+    "F",
+    "M"
+   ],
+   "state": [
+    "Massachusetts"
+   ]
+  }
+ },
+ "encounters": {
+  "columns": [
+   "id",
+   "start",
+   "stop",
+   "patient",
+   "organization",
+   "provider",
+   "payer",
+   "encounterclass",
+   "code",
+   "description",
+   "base_encounter_cost",
+   "total_claim_cost",
+   "payer_coverage",
+   "reasoncode",
+   "reasondescription"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "start TIMESTAMP",
+   "stop TIMESTAMP",
+   "patient TEXT",
+   "organization TEXT",
+   "provider TEXT",
+   "payer TEXT",
+   "encounterclass TEXT",
+   "code TEXT",
+   "description TEXT",
+   "base_encounter_cost DOUBLE PRECISION",
+   "total_claim_cost DOUBLE PRECISION",
+   "payer_coverage DOUBLE PRECISION",
+   "reasoncode TEXT",
+   "reasondescription TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['organization'] -> organizations.['id']",
+   "['provider'] -> providers.['id']",
+   "['payer'] -> payers.['id']"
+  ],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "organization"
+    ],
+    "ref_table": "organizations",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "provider"
+    ],
+    "ref_table": "providers",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "payer"
+    ],
+    "ref_table": "payers",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Every visit or appointment of a patient: clinic visits, check-ups, emergency, urgent care, hospital (inpatient) stays, with date, provider, organization, payer and cost.",
+  "value_hints": {
+   "encounterclass": [
+    "ambulatory",
+    "emergency",
+    "home",
+    "hospice",
+    "inpatient",
+    "outpatient",
+    "snf",
+    "urgentcare",
+    "virtual",
+    "wellness"
+   ]
+  }
+ },
+ "conditions": {
+  "columns": [
+   "start",
+   "stop",
+   "patient",
+   "encounter",
+   "system",
+   "code",
+   "description"
+  ],
+  "detailed_columns": [
+   "start DATE",
+   "stop DATE",
+   "patient TEXT",
+   "encounter TEXT",
+   "system TEXT",
+   "code TEXT",
+   "description TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Diagnoses and health problems of patients, e.g. diabetes, hypertension, kidney disease (SNOMED codes). start = diagnosis date; stop is NULL while the condition is active. Common codes: 59621000 = Essential hypertension (disorder); 66383009 = Gingivitis (disorder); 271737000 = Anemia (disorder); 237602007 = Metabolic syndrome X (disorder); 414545008 = Ischemic heart disease (disorder); 18718003 = Gingival disease (disorder); 444814009 = Viral sinusitis (disorder); 127013003 = Disorder of kidney due to diabetes mellitus (disorder); 40055000 = Chronic sinusitis (disorder); 109570002 = Primary dental caries (disorder); 431855005 = Chronic kidney disease stage 1 (disorder); 90781000119102 = Microalbuminuria due to type 2 diabetes mellitus (disorder); 44054006 = Diabetes mellitus type 2 (disorder); 302870006 = Hypertriglyceridemia (disorder); 37320007 = Loss of teeth (disorder); 431856006 = Chronic kidney disease stage 2 (disorder); 10509002 = Acute bronchitis (disorder); 157141000119108 = Proteinuria due to type 2 diabetes mellitus (disorder); 55822004 = Hyperlipidemia (disorder); 195662009 = Acute viral pharyngitis (disorder); 433144002 = Chronic kidney disease stage 3 (disorder); 39898005 = Sleep disorder (disorder); 80394007 = Hyperglycemia (disorder); 78275009 = Obstructive sleep apnea syndrome (disorder); 68496003 = Polyp of colon (disorder).",
+  "value_hints": {
+   "system": [
+    "SNOMED-CT"
+   ]
+  }
+ },
+ "medications": {
+  "columns": [
+   "start",
+   "stop",
+   "patient",
+   "payer",
+   "encounter",
+   "code",
+   "description",
+   "base_cost",
+   "payer_coverage",
+   "dispenses",
+   "totalcost",
+   "reasoncode",
+   "reasondescription"
+  ],
+  "detailed_columns": [
+   "start TIMESTAMP",
+   "stop TIMESTAMP",
+   "patient TEXT",
+   "payer TEXT",
+   "encounter TEXT",
+   "code TEXT",
+   "description TEXT",
+   "base_cost DOUBLE PRECISION",
+   "payer_coverage DOUBLE PRECISION",
+   "dispenses INTEGER",
+   "totalcost DOUBLE PRECISION",
+   "reasoncode TEXT",
+   "reasondescription TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']",
+   "['payer'] -> payers.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "payer"
+    ],
+    "ref_table": "payers",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Medicines prescribed to patients (RxNorm codes): drug name and dose in description, start and stop dates (stop NULL = still taking it), dispenses (refills), cost, and the reason. Common medicines: sodium fluoride 0.0272 MG/MG Oral Gel; lisinopril 10 MG Oral Tablet; Hydrochlorothiazide 25 MG Oral Tablet; amLODIPine 2.5 MG Oral Tablet; Nitroglycerin 0.4 MG/ACTUAT Mucosal Spray; 24 HR metoprolol succinate 100 MG Extended Release Oral Tablet; Simvastatin 20 MG Oral Tablet; Clopidogrel 75 MG Oral Tablet; insulin isophane  human 70 UNT/ML / insulin  regular  human 30 UNT/ML Injectable Suspension [Humulin]; Acetaminophen 325 MG Oral Tablet; Naproxen sodium 220 MG Oral Tablet; tropicamide 5 MG/ML Ophthalmic Solution; Simvastatin 10 MG Oral Tablet; 24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet; Amoxicillin 250 MG / Clavulanate 125 MG Oral Tablet."
+ },
+ "observations": {
+  "columns": [
+   "date",
+   "patient",
+   "encounter",
+   "category",
+   "code",
+   "description",
+   "value",
+   "units",
+   "type",
+   "value_num"
+  ],
+  "detailed_columns": [
+   "date TIMESTAMP",
+   "patient TEXT",
+   "encounter TEXT",
+   "category TEXT",
+   "code TEXT",
+   "description TEXT",
+   "value TEXT",
+   "units TEXT",
+   "type TEXT",
+   "value_num DOUBLE PRECISION"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Lab results, vital signs and survey answers: one measurement per row with LOINC code, value and units. Use value_num for numbers (HbA1c, glucose, blood pressure, BMI, cholesterol, eGFR). Common LOINC codes: 29463-7 = Body Weight (kg); 72514-3 = Pain severity - 0-10 verbal numeric rating [Score] - Reported ({score}); 8302-2 = Body Height (cm); 8462-4 = Diastolic Blood Pressure (mm[Hg]); 8480-6 = Systolic Blood Pressure (mm[Hg]); 8867-4 = Heart rate (/min); 9279-1 = Respiratory rate (/min); 39156-5 = Body mass index (BMI) [Ratio] (kg/m2); 18262-6 = Cholesterol in LDL [Mass/volume] in Serum or Plasma by Direct assay (mg/dL); 2085-9 = Cholesterol in HDL [Mass/volume] in Serum or Plasma (mg/dL); 2093-3 = Cholesterol [Mass/volume] in Serum or Plasma (mg/dL); 2571-8 = Triglyceride [Mass/volume] in Serum or Plasma (mg/dL); 33914-3 = Glomerular filtration rate [Volume Rate/Area] in Serum or Plasma by Creatinine-based formula (MDRD)/1.73 sq M (mL/min); 20565-8 = Carbon dioxide  total [Moles/volume] in Blood (mmol/L); 2069-3 = Chloride [Moles/volume] in Blood (mmol/L); 2339-0 = Glucose [Mass/volume] in Blood (mg/dL); 2947-0 = Sodium [Moles/volume] in Blood (mmol/L); 38483-4 = Creatinine [Mass/volume] in Blood (mg/dL); 49765-1 = Calcium [Mass/volume] in Blood (mg/dL); 6298-4 = Potassium [Moles/volume] in Blood (mmol/L); 6299-2 = Urea nitrogen [Mass/volume] in Blood (mg/dL); 718-7 = Hemoglobin [Mass/volume] in Blood (g/dL); 6690-2 = Leukocytes [#/volume] in Blood by Automated count (10*3/uL); 777-3 = Platelets [#/volume] in Blood by Automated count (10*3/uL); 785-6 = MCH [Entitic mass] by Automated count (pg); 786-4 = MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count (g/dL); 787-2 = MCV [Entitic mean volume] in Red Blood Cells by Automated count (fL); 788-0 = Erythrocyte [DistWidth] in Blood by Automated count (fL); 789-8 = Erythrocytes [#/volume] in Blood by Automated count (10*6/uL); 4544-3 = Hematocrit [Volume Fraction] of Blood by Automated count (%); 4548-4 = Hemoglobin A1c/Hemoglobin.total in Blood (%); 32207-3 = Platelet distribution width [Entitic volume] in Blood by Automated count (fL).",
+  "value_hints": {
+   "category": [
+    "exam",
+    "imaging",
+    "laboratory",
+    "procedure",
+    "social-history",
+    "survey",
+    "therapy",
+    "vital-signs"
+   ],
+   "type": [
+    "numeric",
+    "text"
+   ]
+  }
+ },
+ "procedures": {
+  "columns": [
+   "start",
+   "stop",
+   "patient",
+   "encounter",
+   "system",
+   "code",
+   "description",
+   "base_cost",
+   "reasoncode",
+   "reasondescription"
+  ],
+  "detailed_columns": [
+   "start TIMESTAMP",
+   "stop TIMESTAMP",
+   "patient TEXT",
+   "encounter TEXT",
+   "system TEXT",
+   "code TEXT",
+   "description TEXT",
+   "base_cost DOUBLE PRECISION",
+   "reasoncode TEXT",
+   "reasondescription TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Procedures performed on patients (surgery, screening, dialysis, examinations) with dates and cost.",
+  "value_hints": {
+   "system": [
+    "SNOMED-CT"
+   ]
+  }
+ },
+ "careplans": {
+  "columns": [
+   "id",
+   "start",
+   "stop",
+   "patient",
+   "encounter",
+   "code",
+   "description",
+   "reasoncode",
+   "reasondescription"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "start DATE",
+   "stop DATE",
+   "patient TEXT",
+   "encounter TEXT",
+   "code TEXT",
+   "description TEXT",
+   "reasoncode TEXT",
+   "reasondescription TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Care plans of patients, e.g. 'Diabetes self management plan', with start, stop and the reason."
+ },
+ "allergies": {
+  "columns": [
+   "start",
+   "stop",
+   "patient",
+   "encounter",
+   "code",
+   "system",
+   "description",
+   "type",
+   "category",
+   "reaction1",
+   "description1",
+   "severity1",
+   "reaction2",
+   "description2",
+   "severity2"
+  ],
+  "detailed_columns": [
+   "start DATE",
+   "stop DATE",
+   "patient TEXT",
+   "encounter TEXT",
+   "code TEXT",
+   "system TEXT",
+   "description TEXT",
+   "type TEXT",
+   "category TEXT",
+   "reaction1 TEXT",
+   "description1 TEXT",
+   "severity1 TEXT",
+   "reaction2 TEXT",
+   "description2 TEXT",
+   "severity2 TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Allergies and intolerances of patients with type, category, reaction and severity.",
+  "value_hints": {
+   "system": [
+    "Unknown"
+   ],
+   "type": [
+    "allergy",
+    "intolerance"
+   ],
+   "category": [
+    "environment",
+    "food",
+    "medication"
+   ],
+   "severity1": [
+    "MILD",
+    "MODERATE",
+    "SEVERE"
+   ],
+   "severity2": [
+    "MILD",
+    "MODERATE"
+   ]
+  }
+ },
+ "immunizations": {
+  "columns": [
+   "date",
+   "patient",
+   "encounter",
+   "code",
+   "description",
+   "base_cost"
+  ],
+  "detailed_columns": [
+   "date TIMESTAMP",
+   "patient TEXT",
+   "encounter TEXT",
+   "code TEXT",
+   "description TEXT",
+   "base_cost DOUBLE PRECISION"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Vaccinations given to patients (influenza, pneumococcal, ...), date and cost."
+ },
+ "devices": {
+  "columns": [
+   "start",
+   "stop",
+   "patient",
+   "encounter",
+   "code",
+   "description",
+   "udi"
+  ],
+  "detailed_columns": [
+   "start TIMESTAMP",
+   "stop TIMESTAMP",
+   "patient TEXT",
+   "encounter TEXT",
+   "code TEXT",
+   "description TEXT",
+   "udi TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Medical devices given to patients or implanted in them, with the unique device identifier."
+ },
+ "supplies": {
+  "columns": [
+   "date",
+   "patient",
+   "encounter",
+   "code",
+   "description",
+   "quantity"
+  ],
+  "detailed_columns": [
+   "date DATE",
+   "patient TEXT",
+   "encounter TEXT",
+   "code TEXT",
+   "description TEXT",
+   "quantity INTEGER"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Medical supplies used for a patient (test strips, dressings, ...) with quantity."
+ },
+ "imaging_studies": {
+  "columns": [
+   "id",
+   "date",
+   "patient",
+   "encounter",
+   "series_uid",
+   "bodysite_code",
+   "bodysite_description",
+   "modality_code",
+   "modality_description",
+   "instance_uid",
+   "sop_code",
+   "sop_description",
+   "procedure_code"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "date TIMESTAMP",
+   "patient TEXT",
+   "encounter TEXT",
+   "series_uid TEXT",
+   "bodysite_code TEXT",
+   "bodysite_description TEXT",
+   "modality_code TEXT",
+   "modality_description TEXT",
+   "instance_uid TEXT",
+   "sop_code TEXT",
+   "sop_description TEXT",
+   "procedure_code TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['encounter'] -> encounters.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "encounter"
+    ],
+    "ref_table": "encounters",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Imaging studies (X-ray, CT, MRI, ultrasound): modality, body site, date. One row per image.",
+  "value_hints": {
+   "modality_description": [
+    "Computed Radiography",
+    "Computed Tomography",
+    "Digital Radiography",
+    "Ophthalmic Photography",
+    "Ophthalmic Tomography",
+    "Ultrasound"
+   ]
+  }
+ },
+ "payer_transitions": {
+  "columns": [
+   "patient",
+   "memberid",
+   "start_date",
+   "end_date",
+   "payer",
+   "secondary_payer",
+   "plan_ownership",
+   "owner_name"
+  ],
+  "detailed_columns": [
+   "patient TEXT",
+   "memberid TEXT",
+   "start_date TIMESTAMP",
+   "end_date TIMESTAMP",
+   "payer TEXT",
+   "secondary_payer TEXT",
+   "plan_ownership TEXT",
+   "owner_name TEXT"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['payer'] -> payers.['id']"
+  ],
+  "primary_keys": [],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "payer"
+    ],
+    "ref_table": "payers",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Insurance history of a patient: which payer covered the patient from when to when.",
+  "value_hints": {
+   "plan_ownership": [
+    "Guardian",
+    "Self",
+    "Spouse"
+   ]
+  }
+ },
+ "claims": {
+  "columns": [
+   "id",
+   "patientid",
+   "providerid",
+   "primarypatientinsuranceid",
+   "secondarypatientinsuranceid",
+   "departmentid",
+   "patientdepartmentid",
+   "diagnosis1",
+   "diagnosis2",
+   "diagnosis3",
+   "diagnosis4",
+   "diagnosis5",
+   "diagnosis6",
+   "diagnosis7",
+   "diagnosis8",
+   "referringproviderid",
+   "appointmentid",
+   "currentillnessdate",
+   "servicedate",
+   "supervisingproviderid",
+   "status1",
+   "status2",
+   "statusp",
+   "outstanding1",
+   "outstanding2",
+   "outstandingp",
+   "lastbilleddate1",
+   "lastbilleddate2",
+   "lastbilleddatep",
+   "healthcareclaimtypeid1",
+   "healthcareclaimtypeid2"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "patientid TEXT",
+   "providerid TEXT",
+   "primarypatientinsuranceid TEXT",
+   "secondarypatientinsuranceid TEXT",
+   "departmentid TEXT",
+   "patientdepartmentid TEXT",
+   "diagnosis1 TEXT",
+   "diagnosis2 TEXT",
+   "diagnosis3 TEXT",
+   "diagnosis4 TEXT",
+   "diagnosis5 TEXT",
+   "diagnosis6 TEXT",
+   "diagnosis7 TEXT",
+   "diagnosis8 TEXT",
+   "referringproviderid TEXT",
+   "appointmentid TEXT",
+   "currentillnessdate TIMESTAMP",
+   "servicedate TIMESTAMP",
+   "supervisingproviderid TEXT",
+   "status1 TEXT",
+   "status2 TEXT",
+   "statusp TEXT",
+   "outstanding1 DOUBLE PRECISION",
+   "outstanding2 DOUBLE PRECISION",
+   "outstandingp DOUBLE PRECISION",
+   "lastbilleddate1 TIMESTAMP",
+   "lastbilleddate2 TIMESTAMP",
+   "lastbilleddatep TIMESTAMP",
+   "healthcareclaimtypeid1 TEXT",
+   "healthcareclaimtypeid2 TEXT"
+  ],
+  "foreign_keys": [
+   "['patientid'] -> patients.['id']",
+   "['providerid'] -> providers.['id']"
+  ],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patientid"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "providerid"
+    ],
+    "ref_table": "providers",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Insurance claims sent for an encounter: status, outstanding amounts, diagnoses billed.",
+  "value_hints": {
+   "status1": [
+    "BILLED",
+    "CLOSED"
+   ],
+   "status2": [
+    "BILLED",
+    "CLOSED"
+   ],
+   "statusp": [
+    "BILLED",
+    "CLOSED"
+   ],
+   "healthcareclaimtypeid1": [
+    "1",
+    "2"
+   ],
+   "healthcareclaimtypeid2": [
+    "0",
+    "1",
+    "2"
+   ]
+  }
+ },
+ "claims_transactions": {
+  "columns": [
+   "id",
+   "claimid",
+   "chargeid",
+   "patientid",
+   "type",
+   "amount",
+   "method",
+   "fromdate",
+   "todate",
+   "placeofservice",
+   "procedurecode",
+   "modifier1",
+   "modifier2",
+   "diagnosisref1",
+   "diagnosisref2",
+   "diagnosisref3",
+   "diagnosisref4",
+   "units",
+   "departmentid",
+   "notes",
+   "unitamount",
+   "transferoutid",
+   "transfertype",
+   "payments",
+   "adjustments",
+   "transfers",
+   "outstanding",
+   "appointmentid",
+   "linenote",
+   "patientinsuranceid",
+   "feescheduleid",
+   "providerid",
+   "supervisingproviderid"
+  ],
+  "detailed_columns": [
+   "id TEXT",
+   "claimid TEXT",
+   "chargeid TEXT",
+   "patientid TEXT",
+   "type TEXT",
+   "amount DOUBLE PRECISION",
+   "method TEXT",
+   "fromdate TIMESTAMP",
+   "todate TIMESTAMP",
+   "placeofservice TEXT",
+   "procedurecode TEXT",
+   "modifier1 TEXT",
+   "modifier2 TEXT",
+   "diagnosisref1 TEXT",
+   "diagnosisref2 TEXT",
+   "diagnosisref3 TEXT",
+   "diagnosisref4 TEXT",
+   "units INTEGER",
+   "departmentid TEXT",
+   "notes TEXT",
+   "unitamount DOUBLE PRECISION",
+   "transferoutid TEXT",
+   "transfertype TEXT",
+   "payments DOUBLE PRECISION",
+   "adjustments DOUBLE PRECISION",
+   "transfers DOUBLE PRECISION",
+   "outstanding DOUBLE PRECISION",
+   "appointmentid TEXT",
+   "linenote TEXT",
+   "patientinsuranceid TEXT",
+   "feescheduleid TEXT",
+   "providerid TEXT",
+   "supervisingproviderid TEXT"
+  ],
+  "foreign_keys": [
+   "['claimid'] -> claims.['id']",
+   "['patientid'] -> patients.['id']",
+   "['providerid'] -> providers.['id']"
+  ],
+  "primary_keys": [
+   "id"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "claimid"
+    ],
+    "ref_table": "claims",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "patientid"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "providerid"
+    ],
+    "ref_table": "providers",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Single financial transactions (charge, payment, adjustment, transfer) of a claim.",
+  "value_hints": {
+   "type": [
+    "CHARGE",
+    "PAYMENT",
+    "TRANSFERIN",
+    "TRANSFEROUT"
+   ],
+   "method": [
+    "CASH",
+    "CC",
+    "CHECK",
+    "COPAY",
+    "ECHECK"
+   ],
+   "transfertype": [
+    "1",
+    "2",
+    "p"
+   ]
+  }
+ },
+ "care_team": {
+  "columns": [
+   "patient",
+   "provider",
+   "first_encounter",
+   "last_encounter",
+   "encounter_count",
+   "is_primary"
+  ],
+  "detailed_columns": [
+   "patient TEXT",
+   "provider TEXT",
+   "first_encounter TIMESTAMP",
+   "last_encounter TIMESTAMP",
+   "encounter_count INTEGER",
+   "is_primary INTEGER"
+  ],
+  "foreign_keys": [
+   "['patient'] -> patients.['id']",
+   "['provider'] -> providers.['id']"
+  ],
+  "primary_keys": [
+   "patient",
+   "provider"
+  ],
+  "foreign_keys_struct": [
+   {
+    "columns": [
+     "patient"
+    ],
+    "ref_table": "patients",
+    "ref_columns": [
+     "id"
+    ]
+   },
+   {
+    "columns": [
+     "provider"
+    ],
+    "ref_table": "providers",
+    "ref_columns": [
+     "id"
+    ]
+   }
+  ],
+  "description": "Which provider (clinician) looks after which patient: pairs seen together in the last 24 months, with number of visits; is_primary = 1 for the main provider."
+ }
+}

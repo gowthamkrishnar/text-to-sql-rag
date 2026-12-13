@@ -41,3 +41,7 @@ docs/_rep_src.tgz
 # LangChain Chroma collections and the RBAC audit log (generated at runtime)
 backend/rag_store_lc/
 results/.cache/
+
+# Clinical datasets and evaluation databases (rebuilt by scripts/load_*.py, see docs/CLINICAL_DATA.md)
+datasets/clinical/
+datasets/spider2/

@@ -23,7 +23,9 @@ def pg_connect():
 
     load_dotenv(ROOT / ".env")
     env = os.environ
-    return psycopg2.connect(host=env.get("POSTGRES_SERVER", "localhost"), port=env.get("POSTGRES_PORT", "5432"),
+    host = env.get("POSTGRES_SERVER", "localhost")
+    host = "localhost" if host == "postgres" else host      # "postgres" is the name inside Docker; this runs outside
+    return psycopg2.connect(host=host, port=env.get("POSTGRES_PORT", "5432"),
                             dbname=env.get("POSTGRES_DB", "text2sql_db"), user=env.get("POSTGRES_USER", "postgres"),
                             password=env.get("POSTGRES_PASSWORD", "postgrespassword"))
 

@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/* Dark mode is the class "dark" on <html> (set by the theme button) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens in the shadcn/ui style: components only use these names, so light and dark are two lists of colours. */
+:root {
+  --background: #f5f8f8;
+  --card: #ffffff;
+  --foreground: #14292c;
+  --muted: #eaf0f0;
+  --muted-foreground: #52686b;
+  --border: #d5dfdf;
+  --primary: #0f5c63;
+  --primary-foreground: #ffffff;
+  --accent: #dff0ef;
+  --accent-foreground: #0c4a50;
+  --good: #0b7a35;
+  --good-soft: #e2f4e8;
+  --warn: #8a5a00;
+  --warn-soft: #fdf1d6;
+  --bad: #b3261e;
+  --bad-soft: #fce9e7;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+}
+.dark {
+  --background: #0f1718;
+  --card: #172224;
+  --foreground: #e6efef;
+  --muted: #213033;
+  --muted-foreground: #9db1b3;
+  --border: #2c3d40;
+  --primary: #5cc0c2;
+  --primary-foreground: #06282b;
+  --accent: #1d3a3d;
+  --accent-foreground: #a9e0e0;
+  --good: #63cf88;
+  --good-soft: #17331f;
+  --warn: #f0bd5a;
+  --warn-soft: #3a2c10;
+  --bad: #ff9a90;
+  --bad-soft: #421d1a;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+}
+
+/* Makes Tailwind classes such as bg-card, text-muted-foreground and border-border from the tokens above */
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --font-sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* {
+  border-color: var(--border);
+}
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+button:not(:disabled),
+select,
+summary {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

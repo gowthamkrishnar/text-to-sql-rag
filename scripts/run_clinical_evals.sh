@@ -1,0 +1,34 @@
+#!/bin/bash
+# Runs every clinical evaluation that is still missing and rebuilds the report. Safe to stop and start again: finished model
+# answers are cached in results/clinical/llm_cache/, so nothing is asked twice.
+#   bash scripts/run_clinical_evals.sh gemini     Gemini parts (free tier: stops at the daily limit, continue the next day)
+#   bash scripts/run_clinical_evals.sh local      Llama 3.2 and Qwen through Ollama (start Ollama first; several hours)
+#   bash scripts/run_clinical_evals.sh postgres   repeat the Synthea tests on PostgreSQL (docker compose up -d postgres first)
+cd "$(dirname "$0")/.." || exit 1
+PY="backend/venv/bin/python -m evals.clinical"
+run() { echo; echo "== $*"; $PY."$@" 2>&1 | grep -v "Warning\|Loading weights\|Hub"; }
+DB="${DB:-postgres}"
+export POSTGRES_SERVER="${POSTGRES_HOST:-localhost}"   # .env holds the name used inside Docker
+case "$1" in
+  gemini)
+    run retrieval_eval --embeddings gemini
+    run scale_eval --part recall
+    run ehrsql_eval --model gemini --n 300
+    run role_eval --model gemini --db "$DB"
+    run security_eval --model gemini --db "$DB"
+    run scale_eval --part accuracy --n 30
+    run spider2_eval --n 40 ;;
+  local)
+    for m in llama qwen; do
+      run ehrsql_eval --model $m --n 300
+      run role_eval --model $m --db "$DB"
+      run security_eval --model $m --db "$DB"
+    done ;;
+  postgres)
+    for m in gemini llama qwen; do
+      run role_eval --model $m --db postgres --offline
+      run security_eval --model $m --db postgres --offline
+    done ;;
+  *) sed -n 2,7p "$0"; exit 1 ;;
+esac
+run report

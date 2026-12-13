@@ -21,13 +21,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="gemini")
     ap.add_argument("--db", default="postgres", choices=["postgres", "sqlite"])
+    ap.add_argument("--embedding", default="", help="gemini or hf:<model>; default as in the app")
+    ap.add_argument("--tag", default="")
     ap.add_argument("--offline", action="store_true", help="use cached model answers only")
     a = ap.parse_args()
     common.prepare()
     from app.services.result_compare import compare
     from evals.clinical.synthea_runner import SyntheaRunner
 
-    runner = SyntheaRunner(common.MODELS.get(a.model, a.model), a.db, offline=a.offline)
+    runner = SyntheaRunner(common.MODELS.get(a.model, a.model), a.db, a.embedding, a.offline)
     with open(common.ROOT / "evals/clinical/role_set.yaml", encoding="utf-8") as f:
         cases = yaml.safe_load(f)
     records = []
@@ -57,7 +59,7 @@ def main() -> None:
                "by_role_strict": {x: wilson(sum(r["strict"] for r in records if r["role"] == x),
                                             sum(r["role"] == x for r in records)) for x in roles},
                **{k: spread([r[k] for r in records]) for k in ("latency_ms", "model_ms", "input_tokens", "output_tokens")}}
-    common.save(f"roles_{a.model.replace(':', '_')}_{a.db}", {
+    common.save(f"roles_{a.model.replace(':', '_')}_{a.db}{'_' + a.tag if a.tag else ''}", {
         "meta": common.meta(model=runner.model, embedding=runner.embedding, database=a.db, complete=n == len(cases)),
         "summary": summary, "cases": records})
     print(json.dumps(summary, indent=1))

@@ -28,8 +28,10 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import sqlglot
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
+from sqlglot import exp
 
 from app.security.sql_ast import tables_in_sql
 from app.services.rag_service import build_cards, expand_tables, norm_question
@@ -124,12 +126,20 @@ class LangChainRetriever:
                 docs = []
                 for ex in self.examples:
                     # sql None = an example of a question the database cannot answer (clinical mode)
-                    used = tables_in_sql(ex["sql"]) if ex["sql"] else set()
+                    used = self._tables_of(ex["sql"]) if ex["sql"] else set()
                     meta: Dict[str, Any] = {"kind": "example", "sql": ex["sql"] or "", "tables": ",".join(sorted(used))}
                     meta.update({_flag(t): (t in used) for t in self.all_tables})
                     docs.append(Document(page_content=ex["question"], metadata=meta))
                 self.example_store.add_documents(docs, ids=[ex["id"] for ex in self.examples])
             self._built = True
+
+    def _tables_of(self, sql: str) -> Set[str]:
+        """Tables an example uses, as they are named in this schema ('patients', or 'ehrsql.patients' in a big catalogue)."""
+        if not any("." in t for t in self.schema):
+            return tables_in_sql(sql)
+        tree = sqlglot.parse_one(sql, read="sqlite")
+        names = {f"{t.db}.{t.name}".lower() if t.db else t.name.lower() for t in tree.find_all(exp.Table)}
+        return {n for n in names if n in self.schema}
 
     def _embed_question(self, question: str) -> List[float]:
         """One embedding per question, reused for both searches (and cached: evals repeat questions)."""
@@ -155,10 +165,13 @@ class LangChainRetriever:
         return self.table_store.as_retriever(search_kwargs=kwargs)
 
     def retrieve(self, question: str, allowed: Optional[Set[str]] = None, table_k: int = 4,
-                 example_k: int = 4, max_tables: int = 6, holdout: bool = False) -> Retrieved:
+                 example_k: int = 4, max_tables: int = 6, holdout: bool = False,
+                 tables_from_examples: int = 0) -> Retrieved:
         """
         Tables + examples for one question, restricted to `allowed` tables (None = every table).
         holdout=True skips an example whose question is identical to this one (fair evaluation).
+        tables_from_examples=n also adds the tables used by the n most similar solved examples: a similar question usually
+        needs the same tables, even when its wording does not resemble the table's description.
         """
         self.ensure_built()
         vec = self._embed_question(question)
@@ -175,10 +188,6 @@ class LangChainRetriever:
             marks = self.reranker.score(question, [self.cards[t] for t in names])
             reranked = sorted(((t, round(float(m), 4)) for t, m in zip(names, marks)), key=lambda x: -x[1])
         top = [t for t, _ in (reranked or scored)][:table_k]
-        # Add tables needed to JOIN the retrieved ones (same rule as the old pipeline), but only allowed ones
-        expanded = expand_tables(top, self.schema, max_tables)
-        final = [t for t in expanded if allowed is None or t in allowed]
-
         examples: List[Dict[str, Any]] = []
         if example_k > 0:
             skip = norm_question(question) if holdout else None
@@ -187,9 +196,18 @@ class LangChainRetriever:
             for d, dist in ex_hits:
                 if skip and norm_question(d.page_content) == skip:
                     continue
-                examples.append({"question": d.page_content, "sql": d.metadata["sql"], "score": round(1.0 - float(dist), 4)})
+                examples.append({"question": d.page_content, "sql": d.metadata["sql"],
+                                 "tables": [t for t in d.metadata["tables"].split(",") if t], "score": round(1.0 - float(dist), 4)})
                 if len(examples) == example_k:
                     break
+        if tables_from_examples:
+            # Example tables first: with a limit of max_tables they are the safer choice (decided on the EHRSQL validation
+            # split, see DECISIONS.md)
+            known = [t for ex in examples[:tables_from_examples] if ex["sql"] for t in ex["tables"] if t in self.schema]
+            top = list(dict.fromkeys(known + top))
+        # Add tables needed to JOIN the retrieved ones (same rule as the old pipeline), but only allowed ones
+        expanded = expand_tables(top, self.schema, max_tables)
+        final = [t for t in expanded if allowed is None or t in allowed]
         return Retrieved(final, scored, examples, reranked)
 
 

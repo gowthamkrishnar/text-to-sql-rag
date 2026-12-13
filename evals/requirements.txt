@@ -1,0 +1,3 @@
+# Extra packages of the evaluation scripts (on top of backend/requirements.txt and requirements-local-models.txt)
+matplotlib==3.11.2
+certifi

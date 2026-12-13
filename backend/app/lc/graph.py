@@ -119,6 +119,7 @@ class GraphDeps:
     table_k: int = 4
     example_k: int = 4
     max_tables: int = 6
+    tables_from_examples: int = 0                            # also use the tables of the n most similar examples
     answer_with_llm: bool = False
     retry_attempts: int = 3                                  # RetryPolicy attempts for temporary failures
     retry_backoff_s: float = 2.0                             # first wait; doubles each retry (tests use ~0)
@@ -193,7 +194,9 @@ def build_graph(deps: GraphDeps):
             # RBAC layer 1: Chroma metadata filter, so forbidden tables/examples are never retrieved
             res = deps.get_retriever().retrieve(state["question"], allowed=allowed, table_k=deps.table_k,
                                                 example_k=deps.example_k, max_tables=deps.max_tables,
-                                                holdout=bool(state.get("holdout")))
+                                                holdout=bool(state.get("holdout")),
+                                                **({"tables_from_examples": deps.tables_from_examples}
+                                                   if deps.tables_from_examples else {}))
         except Exception as exc:
             if is_transient(exc):
                 _count_transient(config)
@@ -216,6 +219,11 @@ def build_graph(deps: GraphDeps):
                      "never list individual rows.")
             if deps.dataset and not policy.min_group_size:
                 extra = extra.replace("\n5.", "\n6.")
+        if deps.dataset and policy.row_filters:
+            # Help, not security: the filter itself is added to the SQL after validation (apply_row_filters)
+            extra += ("\n6. The database already shows only the signed-in clinician's own patients. 'My patients' or 'my care "
+                      "team' therefore means every patient you can see: do not filter by provider and do not decline for "
+                      "that reason.")
         if policy.min_group_size:
             extra = (f"\n6. Return only COUNT, SUM or AVG over groups of patients (no MIN, MAX, lists or single patients); "
                      f"groups under {policy.min_group_size} patients are hidden. For a percentage use 100.0 * "

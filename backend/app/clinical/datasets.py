@@ -80,6 +80,10 @@ EHRSQL = Dataset(
         "lab results in labevents (labels in d_labitems).\n"
         "- For yes/no questions return COUNT(*) > 0. For 'top N most frequent' rank with DENSE_RANK() over the count and "
         "keep ranks <= N. Return only the column that was asked for, without counts or ids.\n"
+        "- 'How is <drug> taken / administered?' asks for the route in prescriptions. 'What does <X> cost?' asks for the cost "
+        "table.\n"
+        "- 'Stayed in / careunit / ward <name>' means transfers.careunit.\n"
+        "- For the first or last item, lab test or drug, several rows can share that time: return all distinct ones.\n"
         "- cost.event_id is the row_id in the table named by cost.event_type."
     ),
 )

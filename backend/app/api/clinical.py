@@ -2,6 +2,7 @@
 API of the clinical mode (used by the React dashboard).
 
     GET  /clinical/info              datasets, demo users, language models and whether they are ready
+    GET  /clinical/schema/{dataset}  tables and columns (no patient data)
     POST /clinical/ask               {"question", "dataset", "model"}  ->  answer for the signed-in user's role
     GET  /clinical/results           list of saved evaluation files
     GET  /clinical/results/{name}    one saved evaluation file (JSON) or chart (PNG)
@@ -69,6 +70,16 @@ def info() -> Dict[str, Any]:
         "models": [{**m, "problem": provider_status(m["id"], embeddings=False)} for m in MODELS],
         "reranker": settings.CLINICAL_RERANKER or None,
     }
+
+
+@router.get("/schema/{dataset}")
+def schema(dataset: str) -> Dict[str, Any]:
+    """Table names, columns and descriptions of a clinical dataset (structure only, no patient data)."""
+    from app.clinical.datasets import DATASETS, load_schema
+
+    if dataset not in DATASETS:
+        raise HTTPException(status_code=404, detail="Unknown dataset.")
+    return {"dataset": dataset, "tables": load_schema(dataset)}
 
 
 @router.post("/ask")

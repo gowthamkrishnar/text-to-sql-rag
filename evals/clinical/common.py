@@ -14,6 +14,7 @@ import os
 import re
 import sqlite3
 import struct
+import sys
 import threading
 import time
 from datetime import datetime
@@ -40,13 +41,19 @@ def prepare() -> None:
     """Call before importing app.*: settings are read at import time."""
     for p in (RESULTS, LLM_CACHE, WORK):
         p.mkdir(parents=True, exist_ok=True)
+    import certifi
+
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
     os.environ.setdefault("AUDIT_DB_PATH", str(WORK / "eval_audit.db"))
     os.environ.setdefault("LC_STORE_PATH", str(WORK / "chroma"))
     os.environ.setdefault("HF_HOME", str(CLINICAL_DATA / "hf_cache"))
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")        # models were downloaded before; an evaluation uses the saved copy
     os.chdir(ROOT)
-
+    # The repository's datasets/ folder has the same name as a library that sentence-transformers looks for
+    here = {"", ".", str(ROOT)}
+    sys.path[:] = [p for p in sys.path if p not in here] + [str(ROOT)]
 
 class OutOfQuota(RuntimeError):
     """The provider's daily limit is reached. Run the same command again later: finished answers are cached."""
@@ -82,7 +89,7 @@ def call_patiently(fn: Callable[[], Any], limit: Optional[RateLimiter], tries: i
             return fn()
         except Exception as exc:
             text = str(exc)
-            if "PerDay" in text:
+            if "PerDay" in text or "per day" in text.lower():
                 raise OutOfQuota(text[:200]) from exc
             if not is_transient(exc) or attempt == tries - 1:
                 raise
@@ -165,10 +172,11 @@ class CachedLLM:
         return {"raw": raw, "parsed": self.schema(**rec["parsed"]) if rec["parsed"] is not None else None,
                 "parsing_error": rec["parsing_error"]}
 
-    def __ror__(self, prompt_template: Any):      # `prompt | llm`, as the chain writes it
+    def runnable(self) -> Any:
+        """What the graph expects: something that fits behind a LangChain prompt template."""
         from langchain_core.runnables import RunnableLambda
 
-        return prompt_template | RunnableLambda(self.invoke)
+        return RunnableLambda(self.invoke)
 
 
 class CachedEmbeddings:
@@ -262,6 +270,16 @@ class SQLiteRunner:
                 "truncated": len(rows) > self.max_rows, "error": None}
 
 
+def check_state(state: Dict[str, Any]) -> None:
+    """The app answers without retrieval when the embedding service fails. An evaluation must stop instead: its numbers would
+    silently describe a different system."""
+    # An unreadable model answer (SQLValidationError) is the model's failure and counts; anything else is ours
+    if state.get("error_kind") == "provider" and "SQLValidationError" not in str(state.get("error")):
+        raise OutOfQuota(state["error"])
+    if state.get("retrieval_note"):
+        raise OutOfQuota(f"retrieval did not work: {state['retrieval_note']}")
+
+
 def latency_ms(step_ms: Dict[str, float], calls: List[Dict[str, Any]]) -> float:
     """Time a user would wait: the code steps as measured now plus each model call as measured when it was made
     (rate-limit pauses of the evaluation are not included)."""
@@ -270,6 +288,8 @@ def latency_ms(step_ms: Dict[str, float], calls: List[Dict[str, Any]]) -> float:
 
 
 def save(name: str, data: Dict[str, Any]) -> Path:
+    if not data.get("cases", True):
+        raise SystemExit("no finished question: nothing saved")
     path = RESULTS / f"{name}.json"
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False, default=str)

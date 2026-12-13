@@ -200,6 +200,9 @@ def main() -> int:
     ap.add_argument("--backend", default="chroma", help="vector store for the example index")
     ap.add_argument("--store-path", default=None, help="Chroma folder (default: backend/rag_store)")
     ap.add_argument("--output", default=None)
+    ap.add_argument("--checkpoint", default=None,
+                    help="JSONL file: every answer is saved at once; rerun the same command to resume "
+                         "(finished answers are kept, provider failures are tried again)")
     ap.add_argument("--dry-run", action="store_true", help="select questions and show schema sizes; no API calls")
     args = ap.parse_args()
 
@@ -250,6 +253,14 @@ def main() -> int:
         return 1
 
     records: List[Dict[str, Any]] = []
+    finished: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+    if args.checkpoint and os.path.exists(args.checkpoint):
+        with open(args.checkpoint, encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                if not r["infra_error"]:
+                    finished[(r["config"], r["db_id"], r["question"])] = r
+        print(f"Resuming: {len(finished)} answers already in {args.checkpoint}")
     skipped = 0
     t_start = time.perf_counter()
     for qi, q in enumerate(chosen, 1):
@@ -265,17 +276,23 @@ def main() -> int:
         print(f"[{qi:>3}/{len(chosen)}] {d:<22} {question[:60]}")
 
         for name in configs:
+            if (name, d, question) in finished:
+                records.append(finished[(name, d, question)])
+                continue
             use_schema, use_examples = CONFIGS[name]
             rec: Dict[str, Any] = {"config": name, "db_id": d, "question": question, "gold_sql": gold_sql,
                                    "generated_sql": None, "ea": False, "error": None, "infra_error": False,
                                    "total_tables": len(schema), "tables_in_prompt": len(schema),
-                                   "table_recall": True, "prompt_chars": 0, "prompt_tokens": None, "latency_ms": None}
+                                   "table_recall": True, "prompt_chars": 0, "prompt_tokens": None, "latency_ms": None,
+                                   "output_tokens": None, "model": None}
             try:
                 ctx = runtime.prepare(question, schema, use_schema_rag=use_schema, use_example_rag=use_examples,
                                       static_examples=False, namespace=d)
                 if use_schema and not ctx.meta["schema"]["used"]:
+                    rec["infra_error"] = True  # embedding call failed - not a wrong answer
                     raise RuntimeError("schema retrieval failed: " + str(ctx.meta["schema"]["reason"]))
                 if use_examples and not ctx.meta["examples"]["used"]:
+                    rec["infra_error"] = True  # embedding call failed - not a wrong answer
                     raise RuntimeError("example retrieval failed: " + str(ctx.meta["examples"]["reason"]))
                 schema_text = ctx.schema_text or format_schema_ddl(schema, include_keys=True)
                 prompt = build_sql_prompt(question, schema_text, ctx.examples_text,
@@ -293,7 +310,8 @@ def main() -> int:
                             continue
                         rec["infra_error"] = True  # provider outage/quota - not a wrong answer
                         raise
-                rec.update(prompt_tokens=llm.prompt_tokens, latency_ms=llm.latency_ms)
+                rec.update(prompt_tokens=llm.prompt_tokens, latency_ms=llm.latency_ms,
+                           output_tokens=llm.output_tokens, model=llm.model)
                 gen_sql = extract_sql(llm.text)
                 rec["generated_sql"] = gen_sql
                 gen_rows, gen_err = run_sqlite(path, gen_sql) if gen_sql else (None, "no SQL returned")
@@ -304,6 +322,9 @@ def main() -> int:
             except Exception as exc:
                 rec["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
             records.append(rec)
+            if args.checkpoint:
+                with open(args.checkpoint, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rec, default=str) + "\n")
             mark = "EA✓" if rec["ea"] else "EA✗"
             print(f"      {name:<9} {mark}  tables {rec['tables_in_prompt']}/{rec['total_tables']}"
                   f"  recall {'✓' if rec['table_recall'] else '✗'}" + (f"  [{rec['error'][:60]}]" if rec["error"] else ""))

@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-14 02:26 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-14 02:54 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -103,17 +103,44 @@ Does the prompt contain every needed table?
 
 Source: `scale_recall.json`.
 
-Accuracy and prompt tokens, retrieval against full schema: NOT MEASURED (`scale_accuracy.json` does not exist).
+Accuracy with intfloat/e5-base-v2 embeddings and gemini:gemini-3.1-flash-lite, one model call per question, no repair loop:
+
+| Tables | Prompt | Strict accuracy | Median prompt tokens |
+|---|---|---|---|
+| 17 | full schema | 26/30 = 86.7% (95% CI 70.3 to 94.7%) | 4,365 |
+| 17 | retrieval | 27/30 = 90.0% (95% CI 74.4 to 96.5%) | 3,306 |
+| 36 | full schema | 26/30 = 86.7% (95% CI 70.3 to 94.7%) | 8,579 |
+| 36 | retrieval | 25/30 = 83.3% (95% CI 66.4 to 92.7%) | 4,047 |
+| 50 | full schema | 25/30 = 83.3% (95% CI 66.4 to 92.7%) | 9,538 |
+| 50 | retrieval | 25/30 = 83.3% (95% CI 66.4 to 92.7%) | 4,047 |
+| 104 | full schema | 27/30 = 90.0% (95% CI 74.4 to 96.5%) | 12,717 |
+| 104 | retrieval | 25/30 = 83.3% (95% CI 66.4 to 92.7%) | 4,047 |
+| 215 | full schema | 26/30 = 86.7% (95% CI 70.3 to 94.7%) | 18,626 |
+| 215 | retrieval | 25/30 = 83.3% (95% CI 66.4 to 92.7%) | 3,910 |
+
+At 17 tables: only retrieval right 2, only full schema right 1, exact McNemar p = 1.
+
+At 36 tables: only retrieval right 1, only full schema right 2, exact McNemar p = 1.
+
+At 50 tables: only retrieval right 2, only full schema right 2, exact McNemar p = 1.
+
+At 104 tables: only retrieval right 1, only full schema right 3, exact McNemar p = 0.625.
+
+At 215 tables: only retrieval right 1, only full schema right 2, exact McNemar p = 1.
+
+What it means: on these questions retrieval did **not** make the answers more accurate. Strict accuracy is the same within noise at every size, also with the whole schema in the prompt. What retrieval changes is the prompt: it stays about the same size while the full schema grows with every table, and it keeps forbidden tables out. The full schema never overflowed the model's context window in this test, so the breaking point lies above the largest size and was not found. Both arms got the same retrieved solved examples, which also helps the full-schema arm to find the right tables. Source: `scale_accuracy.json`.
 
 ![Recall, accuracy and prompt tokens against the number of tables](clinical/scale.png)
 
 ## 7. Spider 2.0-Lite, local SQLite tasks
 
-135 of 135 local tasks, 30 databases, model gemini:gemini-3.5-flash-lite, one model call per task, no examples, no repair loop. Accuracy uses the benchmark's own comparison functions.
+40 of 135 local tasks, 19 databases, model gemini:gemini-3.1-flash-lite, one model call per task, no examples, no repair loop. Accuracy uses the benchmark's own comparison functions.
 
-* Every needed table found: 22/24 = 91.7% (95% CI 74.2 to 97.7%) (tasks with published reference SQL); share of needed tables found: 97.3%
-* Accuracy with retrieval: NOT MEASURED, median prompt NOT MEASURED tokens
-* Accuracy with the full schema: NOT MEASURED, median prompt NOT MEASURED tokens
+* Every needed table found: 9/9 = 100.0% (95% CI 70.1 to 100.0%) (tasks with published reference SQL); share of needed tables found: 100.0%
+* Accuracy with retrieval: 9/40 = 22.5% (95% CI 12.3 to 37.5%), median prompt 1,312 tokens
+* Accuracy with the full schema: 10/40 = 25.0% (95% CI 14.2 to 40.2%), median prompt 1,719 tokens
+* Table recall on all 135 local tasks: every needed table found for 22/24 = 91.7% (95% CI 74.2 to 97.7%) of those with published SQL (`spider2_lite_recall.json`)
+* Only retrieval right: 2, only full schema right: 3, exact McNemar p = 1
 
 | Database | Tables | Columns |
 |---|---|---|
@@ -125,27 +152,16 @@ Accuracy and prompt tokens, retrieval against full schema: NOT MEASURED (`scale_
 | education_business | 18 | 98 |
 | modern_data | 17 | 77 |
 | sqlite-sakila | 16 | 89 |
-| Pagila | 16 | 89 |
 | city_legislation | 15 | 133 |
-| northwind | 15 | 95 |
-| school_scheduling | 15 | 75 |
-| AdventureWorks | 13 | 120 |
-| EntertainmentAgency | 13 | 76 |
-| Db-IMDB | 13 | 50 |
 | E_commerce | 11 | 70 |
 | chinook | 11 | 64 |
-| music | 11 | 64 |
-| BowlingLeague | 11 | 54 |
 | Brazilian_E_Commerce | 10 | 62 |
 | complex_oracle | 10 | 140 |
-| electronic_sales | 9 | 61 |
-| WWE | 9 | 33 |
 | IPL | 8 | 52 |
 | Airlines | 8 | 35 |
 | EU_soccer | 7 | 199 |
 | delivery_center | 7 | 59 |
 | stacking | 7 | 40 |
-| imdb_movies | 7 | 38 |
 | California_Traffic_Collision | 4 | 120 |
 
 Source: `spider2_lite.json`.

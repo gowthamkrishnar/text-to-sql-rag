@@ -7,7 +7,7 @@ Setup (datasets/spider2/): db/*.sqlite from the Google Drive link in the benchma
 spider2-lite.jsonl, documents/. Compares retrieval (top 8 tables + foreign-key neighbours, at most 12) with the full schema.
 Accuracy uses the benchmark's own comparison functions (evaluate.py) on its gold result files. Table recall needs gold SQL,
 which the benchmark publishes for only 24 of the 135 local tasks. One call per task, no examples, no repair loop.
-Writes results/clinical/spider2_lite.json.
+Writes results/clinical/spider2_lite.json (with --recall-only: spider2_lite_recall.json, all 24 tasks with gold SQL).
 """
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ def main() -> None:
     if done:
         summary["comparison"] = paired({c["id"]: c["retrieval"]["correct"] for c in done},
                                        {c["id"]: c["full_schema"]["correct"] for c in done})
-    common.save("spider2_lite", {"meta": common.meta(model=None if a.recall_only else llm.provider, embedding=a.embedding, complete=not stopped),
+    common.save("spider2_lite_recall" if a.recall_only else "spider2_lite", {"meta": common.meta(model=None if a.recall_only else llm.provider, embedding=a.embedding, complete=not stopped),
                                  "summary": summary, "cases": cases})
     print(json.dumps({k: v for k, v in summary.items() if k != "per_database"}, indent=1))
 

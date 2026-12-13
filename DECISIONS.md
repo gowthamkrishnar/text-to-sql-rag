@@ -91,3 +91,64 @@ One line each: decision, then why.
 - LangSmith was not connected to a real account here (no key in this environment); the redaction is tested
   against a fake HTTP session. Set `LC_TRACING=true` and `LANGSMITH_API_KEY` to see real traces.
 - Cost numbers stay "not set" until prices are added to `.env`.
+
+# Clinical upgrade (branch `clinical-upgrade`, December 2026)
+
+Choices made without asking, and why. The safer or simpler option was taken when something was unclear.
+
+## Known problems fixed first
+- `benchmark_service.get_latest_results()` returns `{"status": "no_results", "metrics": null}` when no file exists. It used to return made-up numbers.
+- The generator of the old 50-question report (`generate_benchmark_50.py`) was archived with the report: it wrote a hard-coded model name and PASS marks.
+- **Strict accuracy** = same rows (duplicates count) and same number of columns with the same values; column names are ignored (`COUNT(*)` against `COUNT(*) AS n`) and columns may be in another order if one order fits every row. Row order counts only if the gold SQL has an outer ORDER BY. The old lenient comparison stays next to it.
+
+## Data
+- EHRSQL 2024 is downloaded as an archive and its SQLite file is only ever opened read-only, so the benchmark runs on it exactly as shipped.
+- Synthea runs with a portable Java runtime inside `datasets/clinical/tools/` (checksum verified), so nothing is installed on the Mac. Two runs (550 with diabetes or hypertension, 300 general) instead of one, because a single random population has too few diabetics for the demo.
+- Three years of history instead of ten: enough for "last 12 months" questions, a third of the rows.
+- `claims.appointmentid` is an encounter id, but Synthea does not document it as a foreign key, so it is used for the same-patient rule and not declared as a key.
+- "Today" is fixed per dataset (2026-12-01 and 2100-12-31) and written in the prompt. With the real date, "last 6 months" would be empty next year and results could not be reproduced.
+- Examples for EHRSQL retrieval: one train question per distinct SQL shape (938) plus 60 unanswerable ones. Embedding all 5,124 would add near-duplicates and exceed the free daily limit several times.
+
+## Roles
+- Clinical rules live in their own file, `config/clinical_policies.yaml`, read by the same loader and checked by the same code as the university rules. A role that is not listed for a dataset has no access.
+- Clinician and care coordinator have **no** access to `ehrsql`: it has no names and no care team, so "own patients" cannot be defined.
+- Care coordinators may not see `encounters.description` or any `reason...` column: "Asthma follow-up" is a diagnosis in disguise.
+- Masked columns in clinical mode may not be used to filter, join, group or sort (`strict_masks`). Otherwise `WHERE ssn LIKE '9%'` repeated ten times per digit reads the number. Sorting was added after reading the first security run by hand: names ordered by a hidden birth date show who is older.
+- A masked column is also refused inside COUNT(DISTINCT ...) in this mode. Harmless in most cases, but simpler to reason about.
+- Writing a schema name that is not the selected dataset (`ehrsql.patients` while working in `synthea`) is refused. Before, only the table name was checked.
+
+## Small-cell suppression
+- **Where:** in code after validation, by rewriting the SQL, not in the prompt and not by looking at the result afterwards. The result alone does not say how many patients are behind an average.
+- **What is counted:** different patients per row *and* per aggregate. Counting only per row misses `AVG(CASE WHEN <one person> THEN hba1c END)`.
+- **A patient who adds 0 to a SUM or AVG does not count**, so a sum over a 0/1 flag is treated like a count of the flagged patients.
+- **MIN and MAX are refused** for researchers: the largest value always belongs to one person.
+- **Fail closed:** set operations, unlinked patient tables, sub-queries that lose the patient, LIMIT in sub-queries, rounding or CASE tricks inside aggregates are refused. This blocks some harmless queries. A false refusal costs a rephrased question; a wrong answer costs a patient's privacy.
+- **Rows are removed, not blanked**, and all removed rows become one placeholder row. "Nobody" and "1 to 9 people" give the same output.
+- Not solved: subtracting two allowed answers. See docs/PHI_POLICY.md.
+
+## Security around the old API
+- The old `/api/execute-query` has no login. Giving its database user access to the clinical schemas would have bypassed every role, so clinical data has its own login `clinical_reader`, and the old executor also refuses SQL that names a clinical schema.
+- There is no fallback to the owner login in clinical mode: if `clinical_reader` is missing, queries fail.
+- `DEMO_MODE=true` lets the dashboard choose a user by name without a key. Off by default, set only by `scripts/demo_clinical.sh`. Docker ports are now bound to 127.0.0.1, so nobody else on the Wi-Fi can use it (`BIND_ADDRESS` changes that).
+- Database errors shown to restricted roles have data values removed: PostgreSQL quotes the value it could not convert.
+
+## Retrieval and models
+- The tables of the three most similar solved examples are added to the prompt, before the vector-search results. Chosen on the EHRSQL **validation** split: every needed table present for 235 of 245 questions, against 228 with the order reversed (36 tables, bge-small).
+- Local default `intfloat/e5-base-v2`: highest whole-system table recall on the validation split (239 of 245; the others 231 to 235). On the test sample it was the lowest of six. The order on two samples contradicts itself, so the differences are noise; the choice was not changed after seeing test results.
+- No reranker by default: it raises vector recall but not the whole-system recall, and costs time on a CPU.
+- Gemini stays the default embedding model, as requested, unless results show otherwise.
+- The code refuses to combine a local language model with Gemini embeddings.
+- The model can answer "not answerable" (`ClinicalSQLAnswer.answerable`). It is reported as refused with the kind `unanswerable`, so it cannot be confused with a permission refusal.
+
+## Evaluation
+- The exact model version `gemini-3.5-flash-lite` is used without fallback. The app's default name `gemini-flash-lite-latest` pointed to it on 2026-12-14.
+- Model answers are cached by prompt hash, because the free tier allows 15 requests a minute and a limited number a day. Cached answers keep their original latency and tokens.
+- If retrieval fails, an evaluation stops. The app falls back to all tables, but silently measuring that would be wrong.
+- A failed query counts as "no answer" for the Reliability Score: the user sees an error, not a wrong number.
+- **PostgreSQL and Ollama could not be reached from the sandbox** this work was done in (no Docker socket, no localhost). The EHRSQL benchmark is defined on SQLite, so it is not affected. The Synthea tests were run on a SQLite copy of the same rows and are labelled that way; `scripts/run_clinical_evals.sh postgres` repeats them on PostgreSQL with the same cached model answers.
+
+## Frontend
+- Plain React with `useState`, `useEffect` and `fetch`. The page is chosen by the word after `#`, so no router library is needed.
+- shadcn/ui components are files you copy into a project. The few needed here (button, card, badge, fields) are written by hand in that style, without the Radix library, so every line can be read and explained.
+- The original pages became one "University demo" page plus History, Tables and Evaluation; all their functions are kept.
+

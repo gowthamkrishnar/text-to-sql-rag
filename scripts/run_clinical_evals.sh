@@ -32,3 +32,4 @@ case "$1" in
   *) sed -n 2,7p "$0"; exit 1 ;;
 esac
 run report
+run facts

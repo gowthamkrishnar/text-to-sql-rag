@@ -11,10 +11,72 @@ example queries that matter for the question instead of the whole schema.
 
 | | |
 |---|---|
-| Frontend | Next.js 16, React 19, Tailwind CSS 4, Recharts |
+| Frontend | React 19 + Vite in plain JavaScript, Tailwind CSS 4, Recharts |
 | Backend | FastAPI, SQLAlchemy, sqlparse |
 | Databases | PostgreSQL 16 (data and history), ChromaDB (vectors) |
 | Model | Google Gemini (`gemini-flash-lite-latest`, with fallbacks), `gemini-embedding-001` (768-d) |
+
+## Clinical mode
+
+A clinical analytics assistant on two open datasets: **EHRSQL 2024** (de-identified MIMIC-IV demo, 17 tables) and **Synthea** (1,014
+simulated patients, biased toward diabetes and hypertension, 19 tables). The same question gives a different answer per role, and the rules
+are enforced by code, never by the prompt.
+
+| Role | Sees | Never sees |
+|---|---|---|
+| `clinician` | Full clinical data of the own care team | Other doctors' patients; SSN and other ID numbers are masked |
+| `care_coordinator` | Contact details, visits, medication list | Diagnoses, labs, reasons for a visit or prescription |
+| `researcher` | Counts, sums and averages over at least 10 patients | Names, addresses, IDs, exact birth dates, small groups |
+| `admin` | Everything | (every query of every role is in the audit log) |
+
+```
+question + signed-in user
+   │
+   ▼
+authorize ──► retrieve ──► generate ──► validate ──► execute ──► mask ──► answer ──► audit
+ role and      allowed      Gemini or    SQL tree:     row filter,  [MASKED]
+ provider id   tables and   a local      tables,       read-only
+ from login    solved       model;       columns,      login,
+               examples     may say      functions,    groups < 10
+               only         "cannot      group sizes   removed
+                            answer"         │  ▲
+                                            ▼  │ broken SQL: repaired, at most twice
+                                        forbidden SQL: refused, never retried
+```
+
+**Run it**
+
+```bash
+bash scripts/demo_clinical.sh
+```
+
+The script starts PostgreSQL, loads both datasets on the first run, builds backend and dashboard and opens the role switcher
+(`DEMO_MODE=true`, reachable from your computer only). It needs Docker Desktop, Java 11+ and the Synthea jar for the first data generation
+(`scripts/generate_synthea.sh` explains where to put them). For Llama or Qwen on your own machine:
+
+```bash
+bash scripts/demo_clinical.sh --local
+```
+
+**Results.** [`results/CLINICAL_EVAL_REPORT.md`](results/CLINICAL_EVAL_REPORT.md) has every number with its source file, confidence interval and limits; the
+dashboard's Evaluation page reads the same files. Anything without a result file is marked NOT MEASURED. To run the evaluations:
+
+```bash
+bash scripts/run_clinical_evals.sh gemini
+```
+
+**Documents**
+
+| To understand | Read |
+|---|---|
+| The whole system, step by step | [`docs/CLINICAL_LEARNING_GUIDE.md`](docs/CLINICAL_LEARNING_GUIDE.md) |
+| The datasets and medical words | [`docs/CLINICAL_DATA.md`](docs/CLINICAL_DATA.md), licences in [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) |
+| How patient information is protected | [`docs/PHI_POLICY.md`](docs/PHI_POLICY.md) |
+| Why things are as they are | [`DECISIONS.md`](DECISIONS.md), [`docs/TECH_STACK_DECISIONS.md`](docs/TECH_STACK_DECISIONS.md) |
+| The code and the dashboard | [`docs/CODE_TOUR.md`](docs/CODE_TOUR.md), [`docs/FRONTEND_GUIDE.md`](docs/FRONTEND_GUIDE.md) |
+| Interview preparation | [`docs/INTERVIEW_QUESTIONS.md`](docs/INTERVIEW_QUESTIONS.md), [`docs/INTERVIEW_FACTS.md`](docs/INTERVIEW_FACTS.md) |
+
+Clinical mode is a student project on synthetic and de-identified data. It is not a medical device and not for real patients.
 
 ## What's new: LangChain, LangGraph and role-based access control
 
@@ -121,7 +183,7 @@ Every query that passes the validator runs with these limits:
 
 ## Local development (without Docker)
 
-Needs Python 3.11+, Node 20+ and a running PostgreSQL (for example `docker compose up postgres`).
+Needs Python 3.11+, Node 22+ and a running PostgreSQL (for example `docker compose up postgres`).
 
 ```bash
 # backend
@@ -143,7 +205,7 @@ If PostgreSQL is not reachable, the backend falls back to a local SQLite copy so
 ```bash
 cd backend
 PYTHONPATH=. python -m pytest -q        # 207 tests (+2 live-provider tests, skipped unless RUN_LIVE_TESTS=1)
-cd ../frontend && npm run lint && npm run build
+cd ../frontend && npm run lint && npm test && npm run build
 ```
 
 The tests need no API key and no network (they cover the validator, query limits, cost check, RAG, the RBAC
@@ -230,7 +292,7 @@ backend/app/lc/     LangChain + LangGraph pipeline (models, retriever, chain, gr
 backend/app/security/  RBAC: policies, sqlglot permission checks, row filters, masking, API keys, audit log
 config/             rbac_policies.yaml, users.yaml
 evals/              python -m evals.run_all (accuracy, RBAC suite, retry loop, latency) -> results/
-frontend/           Next.js dashboard (src/app pages, src/components)
+frontend/           React + Vite dashboard (src/pages, src/components), see docs/FRONTEND_GUIDE.md
 database/init.sql   Schema and seed data
 docker/             Dockerfiles
 docker-compose.yml  postgres + backend + frontend (+ ollama with COMPOSE_PROFILES=ollama)

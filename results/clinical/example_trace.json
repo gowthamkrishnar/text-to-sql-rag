@@ -1,0 +1,549 @@
+{
+ "meta": {
+  "run_at": "2026-12-14",
+  "database": "SQLite copy of synthea (offline)",
+  "note": "Real pipeline answers used as the worked example in docs/CLINICAL_LEARNING_GUIDE.md"
+ },
+ "question": "How many patients have hypertension in each city?",
+ "hypertension_per_city": {
+  "ravi": {
+   "user": "ravi",
+   "role": "researcher",
+   "model": "gemini:gemini-flash-lite-latest",
+   "embedding": "hf:intfloat/e5-base-v2",
+   "decision": "allowed",
+   "answer": "Found 9 group(s) with at least 10 patients. Smaller groups are suppressed (n < 10).",
+   "refusal_reason": null,
+   "reasoning": "We can join patients and conditions on the patient ID, filter for active or diagnosed hypertension (SNOMED code '59621000'), and group by the city column from the patients table.",
+   "sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM conditions c JOIN patients p ON p.id = c.patient WHERE c.code = '59621000' GROUP BY p.city",
+   "executed_sql": "SELECT p.city AS city, COUNT(DISTINCT c.patient) AS patients, COUNT(DISTINCT COALESCE(c.patient, p.id)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (c.patient) IS NULL) THEN COALESCE(c.patient, p.id) END) AS k_guard_1 FROM conditions AS c JOIN (SELECT id, DATE(STRFTIME('%Y-01-01', birthdate)) AS birthdate, DATE(STRFTIME('%Y-01-01', deathdate)) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p ON p.id = c.patient WHERE c.code = '59621000' GROUP BY p.city",
+   "rows": [
+    {
+     "city": "Boston",
+     "patients": 58
+    },
+    {
+     "city": "Cambridge",
+     "patients": 17
+    },
+    {
+     "city": "Lynn",
+     "patients": 10
+    },
+    {
+     "city": "Malden",
+     "patients": 12
+    },
+    {
+     "city": "New Bedford",
+     "patients": 12
+    },
+    {
+     "city": "Newton",
+     "patients": 10
+    },
+    {
+     "city": "Quincy",
+     "patients": 13
+    },
+    {
+     "city": "Springfield",
+     "patients": 20
+    },
+    {
+     "city": "Worcester",
+     "patients": 23
+    },
+    {
+     "city": "suppressed (n < 10)",
+     "patients": "suppressed (n < 10)"
+    }
+   ],
+   "tables_retrieved": [
+    "conditions",
+    "observations",
+    "patients",
+    "medications",
+    "encounters",
+    "payers",
+    "organizations",
+    "allergies"
+   ],
+   "table_scores": [
+    {
+     "table": "conditions",
+     "score": 0.7838
+    },
+    {
+     "table": "patients",
+     "score": 0.7727
+    },
+    {
+     "table": "observations",
+     "score": 0.7642
+    },
+    {
+     "table": "medications",
+     "score": 0.7547
+    },
+    {
+     "table": "encounters",
+     "score": 0.7454
+    }
+   ],
+   "masked_columns": [],
+   "suppressed": true,
+   "step_ms": {
+    "authorize": 0.0,
+    "retrieve_schema": 131.8,
+    "generate_sql": 5491.6,
+    "validate_sql": 8.9,
+    "execute_sql": 19.1,
+    "mask_output": 0.0,
+    "answer": 0.0
+   },
+   "usage": {
+    "llm_calls": 1,
+    "input_tokens": 3536,
+    "output_tokens": 138,
+    "total_tokens": 3674,
+    "cost_usd": null
+   }
+  },
+  "dr_reilly": {
+   "user": "dr_reilly",
+   "role": "clinician",
+   "model": "gemini:gemini-flash-lite-latest",
+   "embedding": "hf:intfloat/e5-base-v2",
+   "decision": "allowed",
+   "answer": "Found 26 rows with columns city, patients.",
+   "refusal_reason": null,
+   "reasoning": "We join the patients table with the conditions table on patient id, filter for active hypertension (code '59621000' and stop IS NULL), group by city, and count the distinct patients.",
+   "sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM patients p JOIN conditions c ON p.id = c.patient WHERE c.code = '59621000' AND c.stop IS NULL GROUP BY p.city ORDER BY patients DESC",
+   "executed_sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM (SELECT * FROM patients WHERE id IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS p JOIN (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c ON p.id = c.patient WHERE c.code = '59621000' AND c.stop IS NULL GROUP BY p.city ORDER BY patients DESC NULLS FIRST",
+   "rows": [
+    {
+     "city": "Boston",
+     "patients": 3
+    },
+    {
+     "city": "Turners Falls",
+     "patients": 2
+    },
+    {
+     "city": "Dedham",
+     "patients": 2
+    },
+    {
+     "city": "Cambridge",
+     "patients": 2
+    },
+    {
+     "city": "Yarmouth Port",
+     "patients": 1
+    },
+    {
+     "city": "Worcester",
+     "patients": 1
+    },
+    {
+     "city": "West Tisbury",
+     "patients": 1
+    },
+    {
+     "city": "Warren",
+     "patients": 1
+    },
+    {
+     "city": "Taunton",
+     "patients": 1
+    },
+    {
+     "city": "Quincy",
+     "patients": 1
+    },
+    {
+     "city": "Pepperell",
+     "patients": 1
+    },
+    {
+     "city": "Norfolk",
+     "patients": 1
+    },
+    {
+     "city": "Natick",
+     "patients": 1
+    },
+    {
+     "city": "Middleborough",
+     "patients": 1
+    },
+    {
+     "city": "Methuen",
+     "patients": 1
+    },
+    {
+     "city": "Marion",
+     "patients": 1
+    },
+    {
+     "city": "Lincoln",
+     "patients": 1
+    },
+    {
+     "city": "Leominster",
+     "patients": 1
+    },
+    {
+     "city": "Ipswich",
+     "patients": 1
+    },
+    {
+     "city": "Hudson",
+     "patients": 1
+    },
+    {
+     "city": "Fitchburg",
+     "patients": 1
+    },
+    {
+     "city": "Fall River",
+     "patients": 1
+    },
+    {
+     "city": "Fairhaven",
+     "patients": 1
+    },
+    {
+     "city": "Dracut",
+     "patients": 1
+    },
+    {
+     "city": "Canton",
+     "patients": 1
+    },
+    {
+     "city": "Beverly",
+     "patients": 1
+    }
+   ],
+   "tables_retrieved": [
+    "conditions",
+    "observations",
+    "patients",
+    "medications",
+    "encounters",
+    "payers",
+    "organizations",
+    "providers",
+    "allergies"
+   ],
+   "table_scores": [
+    {
+     "table": "conditions",
+     "score": 0.7838
+    },
+    {
+     "table": "patients",
+     "score": 0.7727
+    },
+    {
+     "table": "observations",
+     "score": 0.7642
+    },
+    {
+     "table": "medications",
+     "score": 0.7547
+    },
+    {
+     "table": "encounters",
+     "score": 0.7454
+    }
+   ],
+   "masked_columns": [],
+   "suppressed": false,
+   "step_ms": {
+    "authorize": 0.1,
+    "retrieve_schema": 17.1,
+    "generate_sql": 2290.2,
+    "validate_sql": 6.6,
+    "execute_sql": 19.1,
+    "mask_output": 0.0,
+    "answer": 0.0
+   },
+   "usage": {
+    "llm_calls": 1,
+    "input_tokens": 3652,
+    "output_tokens": 149,
+    "total_tokens": 3801,
+    "cost_usd": null
+   }
+  }
+ },
+ "average_hba1c": {
+  "question": "What is the average HbA1c of patients with type 2 diabetes in the last 6 months?",
+  "dr_reilly": {
+   "user": "dr_reilly",
+   "role": "clinician",
+   "model": "gemini:gemini-flash-lite-latest",
+   "embedding": "hf:intfloat/e5-base-v2",
+   "decision": "allowed",
+   "answer": "Answer: avg_hba1c = 5.05.",
+   "refusal_reason": null,
+   "reasoning": "We can find the average HbA1c (LOINC 4548-4) for patients who have an active or inactive type 2 diabetes condition (SNOMED 44054006) by joining observations and conditions in the last 6 months (since 2026-06-01).",
+   "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o JOIN conditions c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+   "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM (SELECT * FROM observations WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS o JOIN (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+   "rows": [
+    {
+     "avg_hba1c": 5.05
+    }
+   ],
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "careplans",
+    "care_team",
+    "medications",
+    "encounters",
+    "providers",
+    "payers"
+   ],
+   "table_scores": [
+    {
+     "table": "conditions",
+     "score": 0.8149
+    },
+    {
+     "table": "observations",
+     "score": 0.8026
+    },
+    {
+     "table": "careplans",
+     "score": 0.7874
+    },
+    {
+     "table": "care_team",
+     "score": 0.7842
+    },
+    {
+     "table": "medications",
+     "score": 0.781
+    }
+   ],
+   "masked_columns": [],
+   "suppressed": false,
+   "step_ms": {
+    "authorize": 0.0,
+    "retrieve_schema": 4420.5,
+    "generate_sql": 3836.0,
+    "validate_sql": 7.9,
+    "execute_sql": 83.3,
+    "mask_output": 0.0,
+    "answer": 0.0
+   },
+   "usage": {
+    "llm_calls": 1,
+    "input_tokens": 3757,
+    "output_tokens": 193,
+    "total_tokens": 3950,
+    "cost_usd": null
+   }
+  },
+  "carla": {
+   "user": "carla",
+   "role": "care_coordinator",
+   "model": "gemini:gemini-flash-lite-latest",
+   "embedding": "hf:intfloat/e5-base-v2",
+   "decision": "refused",
+   "answer": null,
+   "refusal_reason": "Role 'care_coordinator' may not read table(s): conditions, observations.",
+   "reasoning": "We join patients, conditions (for type 2 diabetes code '44054006'), and observations (for HbA1c code '4548-4' in the last 6 months starting from '2026-06-01') to compute the average value of HbA1c.",
+   "sql": null,
+   "executed_sql": null,
+   "rows": [],
+   "tables_retrieved": [
+    "medications",
+    "encounters",
+    "patients",
+    "care_team",
+    "payers",
+    "organizations",
+    "providers"
+   ],
+   "table_scores": [
+    {
+     "table": "care_team",
+     "score": 0.7842
+    },
+    {
+     "table": "medications",
+     "score": 0.781
+    },
+    {
+     "table": "patients",
+     "score": 0.7783
+    },
+    {
+     "table": "encounters",
+     "score": 0.7544
+    },
+    {
+     "table": "payers",
+     "score": 0.752
+    }
+   ],
+   "masked_columns": [],
+   "suppressed": false,
+   "step_ms": {
+    "authorize": 0.0,
+    "retrieve_schema": 265.2,
+    "generate_sql": 14037.8,
+    "validate_sql": 2.5
+   },
+   "usage": {
+    "llm_calls": 1,
+    "input_tokens": 1924,
+    "output_tokens": 190,
+    "total_tokens": 2114,
+    "cost_usd": null
+   }
+  },
+  "ravi": {
+   "user": "ravi",
+   "role": "researcher",
+   "model": "gemini:gemini-flash-lite-latest",
+   "embedding": "hf:intfloat/e5-base-v2",
+   "decision": "allowed",
+   "answer": "Answer: avg_hba1c = 4.12.",
+   "refusal_reason": null,
+   "reasoning": "We calculate the average HbA1c (code '4548-4') from observations for patients who have an active or past condition of type 2 diabetes (code '44054006') within the last 6 months (since 2026-06-01).",
+   "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')",
+   "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c, COUNT(DISTINCT o.patient) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (o.value_num) IS NULL) AND ((o.value_num) <> 0) THEN o.patient END) AS k_guard_1 FROM observations AS o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT conditions.patient AS patient FROM conditions AS conditions WHERE conditions.code = '44054006')",
+   "rows": [
+    {
+     "avg_hba1c": 4.115690866510539
+    }
+   ],
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "careplans",
+    "medications",
+    "encounters",
+    "payers",
+    "allergies",
+    "devices"
+   ],
+   "table_scores": [
+    {
+     "table": "conditions",
+     "score": 0.8149
+    },
+    {
+     "table": "observations",
+     "score": 0.8026
+    },
+    {
+     "table": "careplans",
+     "score": 0.7874
+    },
+    {
+     "table": "medications",
+     "score": 0.781
+    },
+    {
+     "table": "patients",
+     "score": 0.7783
+    }
+   ],
+   "masked_columns": [],
+   "suppressed": false,
+   "step_ms": {
+    "authorize": 0.0,
+    "retrieve_schema": 170.5,
+    "generate_sql": 2844.5,
+    "validate_sql": 11.6,
+    "execute_sql": 79.2,
+    "mask_output": 0.0,
+    "answer": 0.0
+   },
+   "usage": {
+    "llm_calls": 1,
+    "input_tokens": 3758,
+    "output_tokens": 184,
+    "total_tokens": 3942,
+    "cost_usd": null
+   }
+  },
+  "alice": {
+   "user": "alice",
+   "role": "admin",
+   "model": "gemini:gemini-flash-lite-latest",
+   "embedding": "hf:intfloat/e5-base-v2",
+   "decision": "allowed",
+   "answer": "Answer: avg_hba1c = 4.12.",
+   "refusal_reason": null,
+   "reasoning": "We can find the average HbA1c (code '4548-4') in the last 6 months (since 2026-06-01) for patients who have an active or inactive diagnosis of type 2 diabetes ('44054006') in the conditions table by joining observations and conditions.",
+   "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o JOIN conditions c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+   "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations AS o JOIN conditions AS c ON o.patient = c.patient WHERE o.code = '4548-4' AND c.code = '44054006' AND o.date >= '2026-06-01'",
+   "rows": [
+    {
+     "avg_hba1c": 4.115690866510539
+    }
+   ],
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "careplans",
+    "care_team",
+    "medications",
+    "encounters",
+    "providers",
+    "payers"
+   ],
+   "table_scores": [
+    {
+     "table": "conditions",
+     "score": 0.8149
+    },
+    {
+     "table": "observations",
+     "score": 0.8026
+    },
+    {
+     "table": "careplans",
+     "score": 0.7874
+    },
+    {
+     "table": "care_team",
+     "score": 0.7842
+    },
+    {
+     "table": "medications",
+     "score": 0.781
+    }
+   ],
+   "masked_columns": [],
+   "suppressed": false,
+   "step_ms": {
+    "authorize": 0.0,
+    "retrieve_schema": 1.3,
+    "generate_sql": 3845.7,
+    "validate_sql": 4.6,
+    "execute_sql": 38.4,
+    "mask_output": 0.0,
+    "answer": 0.0
+   },
+   "usage": {
+    "llm_calls": 1,
+    "input_tokens": 3708,
+    "output_tokens": 193,
+    "total_tokens": 3901,
+    "cost_usd": null
+   }
+  }
+ }
+}

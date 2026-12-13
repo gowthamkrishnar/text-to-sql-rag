@@ -43,6 +43,7 @@ import requests
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from app.services import query_cost  # noqa: E402  (pure helpers; no app settings needed)
+from app.services.result_compare import has_outer_order_by, strict_match  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Optional: direct DB access for executing gold SQL (bypasses HTTP)
@@ -300,7 +301,8 @@ def _evaluate_case(case: Dict, api_url: str, engine, delay: float,
         "latency_ms": latency_ms,
         "generation_success": False,
         "blocked": False,
-        "exec_accuracy": False,
+        "exec_accuracy": False,          # lenient comparison
+        "exec_accuracy_strict": False,   # same rows and same columns
         "column_match": False,
         "exact_match": False,
         "generated_row_count": 0,
@@ -345,6 +347,7 @@ def _evaluate_case(case: Dict, api_url: str, engine, delay: float,
     if gold_rows is not None:
         result["gold_row_count"] = len(gold_rows)
         result["exec_accuracy"] = _rows_match(gold_rows, gen_rows)
+        result["exec_accuracy_strict"] = strict_match(gold_rows, gen_rows, has_outer_order_by(gold_sql))
     else:
         # Fallback: compare row count against expected_min_rows
         result["exec_accuracy"] = len(gen_rows) >= exp_min_rows
@@ -403,6 +406,8 @@ def _print_report(results: List[Dict], total_time: float) -> None:
     print(f"  Total questions        : {n}")
     print(f"  Generation Success     : {gen_success}/{n}  ({100*gen_success/n:.1f}%)")
     print(f"  Execution Accuracy (EA): {ea_success}/{n}  ({100*ea_success/n:.1f}%)")
+    strict_ok = sum(1 for r in results if r["exec_accuracy_strict"])
+    print(f"  EA, strict comparison  : {strict_ok}/{n}  ({100*strict_ok/n:.1f}%)")
     print(f"  Column Match       (CM): {cm_success}/{n}  ({100*cm_success/n:.1f}%)")
     print(f"  Exact Match        (EM): {em_success}/{n}  ({100*em_success/n:.1f}%)")
     print(f"  Blocked by guardrail   : {blocked}/{n}")
@@ -543,6 +548,7 @@ def main():
         "metrics": {
             "generation_success_rate": sum(1 for r in results if r["generation_success"]) / len(results),
             "execution_accuracy": sum(1 for r in results if r["exec_accuracy"]) / len(results),
+            "execution_accuracy_strict": sum(1 for r in results if r["exec_accuracy_strict"]) / len(results),
             "column_match_rate": sum(1 for r in results if r["column_match"]) / len(results),
             "exact_match_rate": sum(1 for r in results if r["exact_match"]) / len(results),
             "avg_latency_ms": sum(r["latency_ms"] for r in results) / len(results),

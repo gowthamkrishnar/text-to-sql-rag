@@ -10,4 +10,7 @@ To reproduce the Spider benchmark in the paper:
 2. Run `python backend/benchmarks/rag_spider_eval.py --dry-run` to check the files are found.
 
 `huggingface_spider/*.json` is a small copy of the Spider train/validation questions used to build the optional
-Spider example index. `model_evaluation_50_test_cases.md` is the report of the earlier 50-question model comparison.
+Spider example index.
+
+The old 50-question report moved to `../archive/model_evaluation_50_test_cases.md`: historical, not valid (broken joins
+marked PASS). Do not quote it.

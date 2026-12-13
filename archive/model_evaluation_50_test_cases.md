@@ -1,3 +1,5 @@
+> historical, not valid: broken joins marked PASS
+
 # SOTA Text-to-SQL Model Benchmark Evaluation Report (50 Test Cases)
 
 **Model Evaluated**: `DeepSeek-Coder-33B-Instruct` / SOTA Schema-Aware Engine  

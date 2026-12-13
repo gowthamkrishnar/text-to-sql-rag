@@ -9,6 +9,7 @@ import requests
 
 from app.db.session import engine
 from app.services import query_cost
+from app.services.result_compare import has_outer_order_by, strict_match
 from sqlalchemy import text as sa_text
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,6 @@ APP_SUITE_JSON = os.path.join(APP_DATA_DIR, "benchmark_suite.json")
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SUITE_PATH = os.path.join(BASE_DIR, "benchmarks", "benchmark_suite.json")
 LATEST_BACKEND_JSON = os.path.join(BASE_DIR, "benchmarks", "latest_benchmark.json")
-FRONTEND_DATA_JSON = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend", "src", "data", "benchmark.json"))
 
 # Global State for Live Benchmark Runs
 _benchmark_lock = threading.Lock()
@@ -123,32 +123,27 @@ def execute_gold_sql(sql: str) -> tuple:
 class BenchmarkService:
     @staticmethod
     def get_latest_results() -> Dict[str, Any]:
-        """Loads latest benchmark result document."""
-        for p in [APP_BENCHMARK_JSON, LATEST_BACKEND_JSON, FRONTEND_DATA_JSON]:
+        """The latest saved benchmark file, or an explicit {"status": "no_results"} (never made-up numbers)."""
+        for p in [APP_BENCHMARK_JSON, LATEST_BACKEND_JSON]:
             if os.path.exists(p):
                 try:
                     with open(p, "r") as f:
                         data = json.load(f)
                         if data and data.get("cases"):
+                            data["status"] = "ok"
                             data["is_running"] = _benchmark_state["is_running"]
                             data["live_status"] = _benchmark_state
                             return data
                 except Exception as e:
                     logger.warning(f"Failed to read {p}: {e}")
 
-        # Default fallback
+        # Nothing saved yet: say so. Never invent metrics.
         return {
-            "run_timestamp": datetime.now().isoformat(),
-            "api_url": "http://localhost:8000/api",
-            "total_cases": 30,
-            "metrics": {
-                "generation_success_rate": 0.967,
-                "execution_accuracy": 0.967,
-                "column_match_rate": 0.90,
-                "exact_match_rate": 0.20,
-                "avg_latency_ms": 1850.0,
-                "blocked_count": 0
-            },
+            "status": "no_results",
+            "message": "No benchmark results yet. Run the benchmark to create them.",
+            "run_timestamp": None,
+            "total_cases": 0,
+            "metrics": None,
             "cases": [],
             "is_running": _benchmark_state["is_running"],
             "live_status": _benchmark_state
@@ -258,7 +253,10 @@ class BenchmarkService:
                     gold_cols, gold_rows = execute_gold_sql(case["gold_sql"])
                     if gold_rows is not None:
                         ea = rows_match(gold_rows, gen_rows)
+                        strict_ok = bool(exec_res.get("success")) and strict_match(
+                            gold_rows, gen_rows, has_outer_order_by(case["gold_sql"]))
                     else:
+                        strict_ok = False
                         ea = len(gen_rows) >= case.get("expected_min_rows", 0)
 
                     cm = set(c.lower() for c in exp_cols) == set(c.lower() for c in gen_cols) or \
@@ -280,7 +278,8 @@ class BenchmarkService:
                         "latency_ms": lat_ms,
                         "generation_success": bool(gen_sql and exec_res.get("success")),
                         "blocked": is_blocked,
-                        "exec_accuracy": ea,
+                        "exec_accuracy": ea,              # lenient comparison (rows_match)
+                        "exec_accuracy_strict": strict_ok,  # same rows and same columns (strict_match)
                         "column_match": cm,
                         "exact_match": em,
                         "generated_row_count": len(gen_rows),
@@ -299,6 +298,7 @@ class BenchmarkService:
                 metrics = {
                     "generation_success_rate": sum(1 for r in results if r["generation_success"]) / n if n else 0,
                     "execution_accuracy": sum(1 for r in results if r["exec_accuracy"]) / n if n else 0,
+                    "execution_accuracy_strict": sum(1 for r in results if r["exec_accuracy_strict"]) / n if n else 0,
                     "column_match_rate": sum(1 for r in results if r["column_match"]) / n if n else 0,
                     "exact_match_rate": sum(1 for r in results if r["exact_match"]) / n if n else 0,
                     "avg_latency_ms": sum(r["latency_ms"] for r in results) / n if n else 0,
@@ -317,7 +317,7 @@ class BenchmarkService:
                 }
 
                 # Save to backend latest
-                for target in [APP_BENCHMARK_JSON, LATEST_BACKEND_JSON, FRONTEND_DATA_JSON]:
+                for target in [APP_BENCHMARK_JSON, LATEST_BACKEND_JSON]:
                     try:
                         os.makedirs(os.path.dirname(target), exist_ok=True)
                         with open(target, "w") as f:

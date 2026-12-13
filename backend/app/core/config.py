@@ -80,6 +80,25 @@ class Settings(BaseSettings):
     LC_TRANSIENT_ATTEMPTS: int = 3           # attempts per step, including the first
     LC_TRANSIENT_BACKOFF_S: float = 2.0      # wait before the 1st retry; doubles each time (max 20 s)
 
+    # --- Clinical mode (POST /clinical/ask; datasets `synthea` and `ehrsql`, see docs/CLINICAL_DATA.md) ---
+    # Read-only login that can see ONLY the clinical schemas; the login of the old API has no right to read them.
+    CLINICAL_READER_USER: str = "clinical_reader"
+    CLINICAL_READER_PASSWORD: str = "clinicalreaderpassword"
+    # Embedding model for table and example retrieval:
+    #   gemini                        Google gemini-embedding-001 (default when the language model is Gemini)
+    #   hf:BAAI/bge-base-en-v1.5      a Hugging Face model running on this machine (sentence-transformers)
+    #   ollama:nomic-embed-text       an Ollama embedding model
+    # Empty = gemini for Gemini, CLINICAL_LOCAL_EMBEDDING for local models (so no patient-related text leaves the machine).
+    CLINICAL_EMBEDDING: str = ""
+    CLINICAL_LOCAL_EMBEDDING: str = "hf:BAAI/bge-base-en-v1.5"
+    CLINICAL_RERANKER: str = ""              # e.g. hf:BAAI/bge-reranker-base; empty = off
+    CLINICAL_TABLE_TOP_K: int = 5
+    CLINICAL_MAX_TABLES: int = 8
+    CLINICAL_EXAMPLE_TOP_K: int = 6
+    CLINICAL_RESULTS_DIR: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "results", "clinical"))
+    # Local demo only: lets the dashboard switch users without a key (X-Demo-User header). Never enable on a server.
+    DEMO_MODE: bool = False
+
     # --- Token cost. Prices in US dollars per 1 million tokens; copy them from the provider's pricing page.
     # Left empty on purpose: no price is guessed. Empty = cost is reported as "not set". Ollama is always 0.
     LLM_PRICE_INPUT_PER_1M: Optional[float] = None
@@ -100,6 +119,7 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
+        "http://localhost:5173",
         "http://127.0.0.1:3000",
         "http://localhost:8000",
     ]

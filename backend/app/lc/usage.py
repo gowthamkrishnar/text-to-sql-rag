@@ -37,7 +37,7 @@ def totals(records: Iterable[Dict[str, Any]]) -> Dict[str, int]:
 def cost_usd(provider: str, input_tokens: int, output_tokens: int,
              price_in: Optional[float] = None, price_out: Optional[float] = None) -> Optional[float]:
     """US dollars for these tokens, or None when no price is configured (never a guess)."""
-    if provider == "ollama":
+    if provider.startswith("ollama"):
         return 0.0
     if price_in is None or price_out is None:
         from app.core.config import settings

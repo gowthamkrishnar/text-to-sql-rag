@@ -15,9 +15,9 @@ from __future__ import annotations
 import hmac
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import yaml
 
@@ -31,6 +31,7 @@ MIN_KEY_LENGTH = 16
 class User:
     username: str
     role: str
+    attributes: Dict[str, str] = field(default_factory=dict)   # e.g. provider_id, used by clinical row filters
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class _Account:
     username: str
     role: str
     api_key: str
+    attributes: Dict[str, str] = field(default_factory=dict)
 
 
 def load_accounts(path: Optional[Path] = None) -> List[_Account]:
@@ -51,7 +53,8 @@ def load_accounts(path: Optional[Path] = None) -> List[_Account]:
             logger.info("Demo user %s is disabled: set %s (at least %d characters) to enable it.",
                         entry.get("username"), entry.get("api_key_env"), MIN_KEY_LENGTH)
             continue
-        accounts.append(_Account(str(entry["username"]), str(entry["role"]), key))
+        accounts.append(_Account(str(entry["username"]), str(entry["role"]), key,
+                                 {str(k): str(v) for k, v in (entry.get("attributes") or {}).items()}))
     return accounts
 
 
@@ -64,4 +67,23 @@ def authenticate(api_key: Optional[str], accounts: Optional[List[_Account]] = No
     for acc in accounts:
         if hmac.compare_digest(acc.api_key.encode(), api_key.encode()):
             match = acc
-    return User(match.username, match.role) if match else None
+    return User(match.username, match.role, match.attributes) if match else None
+
+
+def demo_user(username: Optional[str], path: Optional[Path] = None) -> Optional[User]:
+    """
+    Role switcher of the local demo dashboard: look a demo user up by name, without a key. Only works when the server was
+    started with DEMO_MODE=true (scripts/demo_clinical.sh does that and listens on this computer only). Off by default.
+    """
+    from app.core.config import settings
+
+    if not settings.DEMO_MODE or not username:
+        return None
+    path = Path(path) if path else config_dir() / "users.yaml"
+    with open(path, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    for entry in data.get("users") or []:
+        if entry.get("username") == username:
+            return User(str(entry["username"]), str(entry["role"]),
+                        {str(k): str(v) for k, v in (entry.get("attributes") or {}).items()})
+    return None

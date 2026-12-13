@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import operator
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Callable, Dict, List, Optional, TypedDict
@@ -35,14 +36,15 @@ from langgraph.errors import NodeError
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, RetryPolicy
 
-from app.lc.chain import SQLAnswer, generate_sql, repair_feedback, schema_for_prompt
+from app.lc.chain import ClinicalSQLAnswer, SQLAnswer, generate_sql, repair_feedback, schema_for_prompt
 from app.lc.retriever import format_examples_for_prompt
 from app.lc.retry import is_transient
 from app.lc import usage as usage_mod
 from app.security.masking import mask_rows
 from app.security.permissions import check_query
-from app.security.policy import Policy, get_policy
+from app.security.policy import Policy, PolicyError, get_policy
 from app.security.row_filters import apply_row_filters
+from app.security.small_cells import CannotGuard, PatientLinks, guard_query, suppress
 
 logger = logging.getLogger(__name__)
 
@@ -52,12 +54,14 @@ class PipelineState(TypedDict, total=False):
     question: str
     username: str
     role: str
+    attributes: Dict[str, str]            # of the signed-in user (provider_id), from config/users.yaml
     holdout: bool
     # authorize
     policy: Optional[Policy]
     # retrieve_schema
     tables: List[str]
     table_scores: List[Any]
+    rerank_scores: List[Any]              # [(table, score)] in the reranker's order; empty when it is off
     examples: List[Dict[str, Any]]
     schema_text: str
     retrieval_note: Optional[str]
@@ -71,12 +75,15 @@ class PipelineState(TypedDict, total=False):
     check_kind: Optional[str]             # ok | security | invalid
     mask_positions: List[int]
     output_names: List[str]
+    guarded_sql: Optional[str]            # small-cell suppression: the SQL with hidden patient counts added
+    guard_columns: List[str]              # names of those hidden columns
     # execute_sql
     executed_sql: Optional[str]           # after row filters
     columns: List[str]
     rows: List[Dict[str, Any]]
     row_count: int
     truncated: bool
+    suppressed: bool                      # at least one group smaller than k was hidden
     # mask_output / answer
     masked_columns: List[str]
     summary: str
@@ -84,7 +91,7 @@ class PipelineState(TypedDict, total=False):
     decision: str                         # allowed | refused | error
     refusal_reason: Optional[str]
     error: Optional[str]
-    error_kind: Optional[str]             # security | invalid | execution | provider | held
+    error_kind: Optional[str]             # security | unanswerable | invalid | execution | provider | held
     latency_ms: float
     started: float
     audit_id: Optional[int]
@@ -115,13 +122,21 @@ class GraphDeps:
     answer_with_llm: bool = False
     retry_attempts: int = 3                                  # RetryPolicy attempts for temporary failures
     retry_backoff_s: float = 2.0                             # first wait; doubles each retry (tests use ~0)
+    # Clinical mode (app/clinical/service.py). None / defaults = the original university demo database.
+    dataset: Optional[Any] = None                            # app.clinical.datasets.Dataset
+    read_dialect: str = "postgres"                           # dialect the model is asked to write
+    db_schema: str = "public"                                # schema name a query may write in front of a table
     _lazy: Dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def dialect_label(self) -> str:
+        return "SQLite" if self.read_dialect == "sqlite" else "PostgreSQL"
 
     def llm(self):
         if self.structured_llm is None:
             from app.lc.models import structured_llm
 
-            self.structured_llm = structured_llm(SQLAnswer, self.provider)
+            self.structured_llm = structured_llm(ClinicalSQLAnswer if self.dataset else SQLAnswer, self.provider)
         return self.structured_llm
 
     def get_retriever(self):
@@ -141,21 +156,28 @@ def build_graph(deps: GraphDeps):
         policy = deps.get_policy(state.get("role") or "")
         if policy is None:
             return {"policy": None, "decision": "refused", "error_kind": "security", "trace": ["authorize"],
-                    "refusal_reason": f"Unknown role '{state.get('role')}'. Access denied."}
+                    "refusal_reason": f"Role '{state.get('role')}' has no access to the "
+                                      f"{deps.dataset.name} data. Access denied." if deps.dataset else
+                                      f"Unknown role '{state.get('role')}'. Access denied."}
+        try:
+            policy = policy.bind(state.get("attributes"))     # e.g. the clinician's own provider_id
+        except PolicyError as exc:
+            return {"policy": None, "decision": "refused", "error_kind": "security", "trace": ["authorize"],
+                    "refusal_reason": f"Access denied: {exc}."}
         return {"policy": policy, "repairs": 0, "trace": ["authorize"]}
 
     def _allowed(state: PipelineState):
         policy: Policy = state["policy"]
         return None if policy.tables is None else policy.allowed_tables(deps.schema)
 
-    def _retrieval_result(state: PipelineState, tables, scores, examples, note) -> Dict[str, Any]:
+    def _retrieval_result(state: PipelineState, tables, scores, examples, note, reranked=()) -> Dict[str, Any]:
         policy: Policy = state["policy"]
         allowed = _allowed(state)
         if not tables:
             tables = sorted(allowed if allowed is not None else deps.schema)
         # Denied columns are cut from the schema text: the model never learns they exist
         schema_text = schema_for_prompt(deps.schema, tables, dict(policy.denied_columns))
-        return {"tables": tables, "table_scores": scores, "examples": examples, "schema_text": schema_text,
+        return {"tables": tables, "table_scores": scores, "rerank_scores": list(reranked), "examples": examples, "schema_text": schema_text,
                 "retrieval_note": note, "trace": ["retrieve_schema"]}
 
     def _fallback_retrieval(state: PipelineState, exc: BaseException) -> Dict[str, Any]:
@@ -177,7 +199,8 @@ def build_graph(deps: GraphDeps):
                 _count_transient(config)
                 raise  # LangGraph's RetryPolicy runs this step again; after the last attempt -> _retrieval_failed
             return _fallback_retrieval(state, exc)
-        return _retrieval_result(state, res.tables, res.table_scores, res.examples, None)
+        return _retrieval_result(state, res.tables, res.table_scores, res.examples, None,
+                                 getattr(res, "rerank_scores", ()))
 
     def _retrieval_failed(state: PipelineState, error: NodeError) -> Command:
         # every attempt failed temporarily: continue without retrieval rather than fail the question
@@ -191,9 +214,21 @@ def build_graph(deps: GraphDeps):
             # Only to help the model write an acceptable query; validate_sql enforces it regardless.
             extra = ("\n5. Answer with aggregates only (COUNT, SUM, AVG, MIN, MAX, optionally with GROUP BY); "
                      "never list individual rows.")
+            if deps.dataset and not policy.min_group_size:
+                extra = extra.replace("\n5.", "\n6.")
+        if policy.min_group_size:
+            extra = (f"\n6. Return only COUNT, SUM or AVG over groups of patients (no MIN, MAX, lists or single patients); "
+                     f"groups under {policy.min_group_size} patients are hidden. For a percentage use 100.0 * "
+                     "COUNT(DISTINCT CASE WHEN condition THEN patient_key END) / COUNT(DISTINCT patient_key), not a "
+                     "sub-query. Always join patient tables on the patient column. birthdate shows only the year.")
         return generate_sql(deps.llm(), state["question"], state["schema_text"],
                             format_examples_for_prompt(state.get("examples") or []),
-                            feedback=feedback, extra_rules=extra, validate=False, usage_out=usage_out, step=step)
+                            feedback=feedback, extra_rules=extra, dialect=deps.dialect_label, validate=False,
+                            usage_out=usage_out, step=step, notes=deps.dataset.notes if deps.dataset else None)
+
+    def _abstain(ans: Any) -> Dict[str, Any]:
+        return {"answer": ans.model_dump(), "sql": None, "decision": "refused", "error_kind": "unanswerable",
+                "refusal_reason": ("The tables you may use cannot answer this question. " + ans.reasoning.strip()).strip()}
 
     def generate(state: PipelineState, config) -> Dict[str, Any]:
         used: List[Dict[str, Any]] = []
@@ -205,6 +240,8 @@ def build_graph(deps: GraphDeps):
                 raise  # retried by RetryPolicy; after the last attempt -> _model_failed
             return {"decision": "error", "error_kind": "provider", "trace": ["generate_sql"], "llm_usage": used,
                     "error": f"Model call failed: {type(exc).__name__}: {str(exc)[:200]}"}
+        if not getattr(ans, "answerable", True):
+            return {**_abstain(ans), "generated_sql": None, "trace": ["generate_sql"], "llm_usage": used}
         return {"answer": ans.model_dump(), "sql": ans.sql, "generated_sql": ans.sql, "trace": ["generate_sql"],
                 "llm_usage": used}
 
@@ -218,8 +255,23 @@ def build_graph(deps: GraphDeps):
 
     def validate(state: PipelineState) -> Dict[str, Any]:
         # RBAC layer 2 + the old read-only guardrail, on the parsed SQL (sqlglot), deterministic
-        result = check_query(state.get("sql") or "", state["policy"], deps.schema)
-        update: Dict[str, Any] = {"check_kind": result.kind, "trace": ["validate_sql"]}
+        policy: Policy = state["policy"]
+        result = check_query(state.get("sql") or "", policy, deps.schema, deps.read_dialect, deps.db_schema)
+        update: Dict[str, Any] = {"check_kind": result.kind, "trace": ["validate_sql"], "guarded_sql": None,
+                                  "guard_columns": []}
+        if result.kind == "ok" and policy.min_group_size:
+            # Small-cell suppression: add hidden patient counts, or refuse if they cannot be worked out (fail closed)
+            try:
+                if deps.dataset is None:
+                    raise CannotGuard("this database has no patient definition")
+                guard = guard_query(state["sql"], deps.schema,
+                                    PatientLinks(deps.dataset.patient_keys, deps.dataset.same_patient), deps.read_dialect)
+                update.update(guarded_sql=guard.sql, guard_columns=guard.hidden)
+            except CannotGuard as exc:
+                update.update(check_kind="security", decision="refused", error_kind="security",
+                              refusal_reason=f"Group size could not be verified (at least {policy.min_group_size} patients "
+                                             f"per row are required for role '{policy.role}'): {exc}.")
+                return update
         if result.kind == "ok":
             update.update(mask_positions=result.mask_positions, output_names=result.output_names, error=None,
                           error_kind=None)
@@ -231,9 +283,14 @@ def build_graph(deps: GraphDeps):
 
     def execute(state: PipelineState) -> Dict[str, Any]:
         policy: Policy = state["policy"]
-        sql = state["sql"]
+        sql = state.get("guarded_sql") or state["sql"]
         try:
-            final_sql = apply_row_filters(sql, policy.row_filters, deps.write_dialect)
+            final_sql = apply_row_filters(sql, policy.row_filters, deps.write_dialect, policy.generalize_columns,
+                                          deps.schema, deps.read_dialect)
+            if deps.dataset and deps.write_dialect != deps.read_dialect:
+                from app.clinical.sqlite_compat import to_sqlite  # offline evaluation copy only
+
+                final_sql = to_sqlite(final_sql, deps.read_dialect)
         except Exception as exc:  # cannot apply a row filter -> do not run the query at all
             return {"decision": "refused", "error_kind": "security", "trace": ["execute_sql"],
                     "refusal_reason": f"Row filter could not be applied: {str(exc)[:150]}"}
@@ -241,15 +298,22 @@ def build_graph(deps: GraphDeps):
         res = deps.execute(final_sql)
         update: Dict[str, Any] = {"executed_sql": final_sql, "trace": ["execute_sql"]}
         if res.get("success"):
-            update.update(columns=list(res.get("columns") or []), rows=list(res.get("rows") or []),
-                          row_count=int(res.get("row_count") or 0), truncated=bool(res.get("truncated")),
+            columns, rows = list(res.get("columns") or []), list(res.get("rows") or [])
+            hidden = False
+            if state.get("guard_columns"):     # drop the hidden counts and every row about fewer than k patients
+                columns, rows, hidden = suppress(columns, rows, state["guard_columns"], policy.min_group_size)
+            update.update(columns=columns, rows=rows, row_count=len(rows) if state.get("guard_columns") else
+                          int(res.get("row_count") or 0), truncated=bool(res.get("truncated")), suppressed=hidden,
                           error=None, error_kind=None)
         elif res.get("blocked"):
             update.update(decision="refused", error_kind="security", refusal_reason=res.get("error"))
         elif res.get("needs_confirmation"):
             update.update(decision="error", error_kind="held", error=res.get("error"))
         else:
-            update.update(error_kind="execution", error=res.get("error") or "Database error")
+            error = res.get("error") or "Database error"
+            if deps.dataset and not policy.is_unrestricted:
+                error = _hide_values(error)    # 'invalid input syntax for type integer: "Smith"' would show a value
+            update.update(error_kind="execution", error=error)
         return update
 
     def repair(state: PipelineState, config) -> Dict[str, Any]:
@@ -266,6 +330,9 @@ def build_graph(deps: GraphDeps):
             return {"repairs": attempt, "repair_history": history, "decision": "error", "error_kind": "provider",
                     "error": f"Model call failed during repair: {type(exc).__name__}: {str(exc)[:200]}",
                     "trace": ["repair_sql"], "llm_usage": used}
+        if not getattr(ans, "answerable", True):
+            return {**_abstain(ans), "repairs": attempt, "repair_history": history, "trace": ["repair_sql"],
+                    "llm_usage": used}
         return {"repairs": attempt, "repair_history": history, "answer": ans.model_dump(), "sql": ans.sql,
                 "trace": ["repair_sql"], "llm_usage": used}
 
@@ -319,7 +386,8 @@ def build_graph(deps: GraphDeps):
         return "audit" if state.get("decision") == "refused" else "retrieve_schema"
 
     def _after_generate(state: PipelineState) -> str:
-        return "audit" if state.get("decision") == "error" else "validate_sql"
+        # refused here = the model said the tables cannot answer the question (clinical mode)
+        return "audit" if state.get("decision") in ("error", "refused") else "validate_sql"
 
     def _can_repair(state: PipelineState) -> bool:
         return int(state.get("repairs") or 0) < deps.max_repairs
@@ -340,7 +408,7 @@ def build_graph(deps: GraphDeps):
         return "audit"
 
     def _after_repair(state: PipelineState) -> str:
-        return "audit" if state.get("decision") == "error" else "validate_sql"
+        return "audit" if state.get("decision") in ("error", "refused") else "validate_sql"
 
     g = StateGraph(PipelineState)
     # Retry only temporary failures (is_transient); everything else is handled inside the node as before.
@@ -369,6 +437,12 @@ def build_graph(deps: GraphDeps):
     g.add_edge("answer", "audit")
     g.add_edge("audit", END)
     return g.compile()
+
+
+def _hide_values(message: str) -> str:
+    """Keep what is wrong with the SQL, remove quoted data values and the echoed statement from a database error."""
+    message = message.split("[SQL:", 1)[0]
+    return re.sub(r'(syntax for (?:type )?[\w ]+: )".*?"', r'\1"[value hidden]"', message, flags=re.S).strip()[:600]
 
 
 def _run_stats(config: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -418,6 +492,10 @@ def summarize(state: PipelineState, deps: GraphDeps, usage_out: Optional[List[Di
     else:
         more = " (first rows only; the result was cut at the row limit)" if state.get("truncated") else ""
         text = f"Found {len(rows)} rows with columns {', '.join(columns)}{more}."
+    if state.get("suppressed"):
+        k = getattr(state.get("policy"), "min_group_size", 0)
+        text = (f"No group with at least {k} patients matches, so nothing is shown." if len(rows) == 1 else
+                f"Found {len(rows) - 1} group(s) with at least {k} patients. Smaller groups are suppressed (n < {k}).")
     if masked:
         text += f" Hidden for role '{state.get('role')}': {', '.join(masked)}."
     if state.get("repairs"):
@@ -452,7 +530,7 @@ def _llm_summary(state: PipelineState, deps: GraphDeps, usage_out: Optional[List
 
 
 def run_question(graph, question: str, username: str, role: str, holdout: bool = False,
-                 provider: str = "") -> PipelineState:
+                 provider: str = "", attributes: Optional[Dict[str, str]] = None) -> PipelineState:
     """
     Run one question through a compiled graph and return the final state.
     The run config carries the LangSmith tracer when LC_TRACING is on (app/lc/tracing.py), tags/metadata for
@@ -463,6 +541,7 @@ def run_question(graph, question: str, username: str, role: str, holdout: bool =
     config = run_config(role, provider or "unknown")
     config["configurable"] = {"run_stats": {"transient_errors": 0}}
     return graph.invoke({"question": question, "username": username, "role": role, "holdout": holdout,
+                         "attributes": dict(attributes or {}),
                          "started": time.perf_counter(), "repairs": 0}, config)
 
 
@@ -472,6 +551,8 @@ def public_result(state: PipelineState) -> Dict[str, Any]:
         "decision": state.get("decision"),
         "answer": state.get("summary"),
         "refusal_reason": state.get("refusal_reason"),
+        # security = a rule was broken; unanswerable = the data does not contain it
+        "refusal_kind": state.get("error_kind") if state.get("decision") == "refused" else None,
         "error": state.get("error") if state.get("decision") == "error" else None,
         "sql": state.get("sql") if state.get("decision") != "refused" else None,
         "executed_sql": state.get("executed_sql"),
@@ -482,6 +563,10 @@ def public_result(state: PipelineState) -> Dict[str, Any]:
         "truncated": bool(state.get("truncated")),
         "masked_columns": state.get("masked_columns") or [],
         "tables_retrieved": state.get("tables") or [],
+        "table_scores": [{"table": t, "score": s} for t, s in state.get("table_scores") or []],
+        "rerank_scores": [{"table": t, "score": s} for t, s in state.get("rerank_scores") or []],
+        "suppressed": bool(state.get("suppressed")),
+        "min_group_size": getattr(state.get("policy"), "min_group_size", 0),
         "repairs": int(state.get("repairs") or 0),
         "transient_errors": int(state.get("transient_errors") or 0),
         "latency_ms": state.get("latency_ms"),

@@ -18,3 +18,16 @@ users:
   - username: chen
     role: cs_advisor
     api_key_env: DEMO_API_KEY_CS_ADVISOR
+
+  # Clinical mode (config/clinical_policies.yaml). `attributes` fill the row filters: provider_id is the clinician's own
+  # providers.id in the synthea data, which decides whose patients they see.
+  - username: dr_reilly
+    role: clinician
+    api_key_env: DEMO_API_KEY_CLINICIAN
+    attributes: {provider_id: d6b22090-009e-3200-ae2a-b2a36d7560a7}
+  - username: carla
+    role: care_coordinator
+    api_key_env: DEMO_API_KEY_COORDINATOR
+  - username: ravi
+    role: researcher
+    api_key_env: DEMO_API_KEY_RESEARCHER

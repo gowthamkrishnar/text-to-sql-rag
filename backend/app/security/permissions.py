@@ -42,7 +42,7 @@ ALLOWED_UNKNOWN_FUNCTIONS = {
     "strftime", "julianday", "ifnull", "printf", "format", "split_part", "concat_ws", "length", "char_length",
     "position", "replace", "lpad", "rpad", "btrim", "ltrim", "rtrim", "abs", "ceil", "ceiling", "floor",
     "power", "sqrt", "mod", "sign", "trunc", "round", "log", "ln", "exp", "random", "justify_days", "to_date",
-    "make_date", "extract", "percentile_cont", "percentile_disc", "stddev", "variance",
+    "make_date", "date", "datetime", "time", "iif", "instr", "substr", "substring", "extract", "percentile_cont", "percentile_disc", "stddev", "variance",
 }
 SYSTEM_SCHEMAS = {"pg_catalog", "information_schema", "sqlite_master", "sqlite_schema"}
 
@@ -73,7 +73,9 @@ def schema_mapping(schema: Dict[str, Dict]) -> Dict[str, Dict[str, str]]:
     return {t.lower(): {c.lower(): "TEXT" for c in (info.get("columns") or [])} for t, info in schema.items()}
 
 
-def check_query(sql: str, policy: Policy, schema: Dict[str, Dict]) -> CheckResult:
+def check_query(sql: str, policy: Policy, schema: Dict[str, Dict], dialect: str = DIALECT,
+                db_schema: str = "public") -> CheckResult:
+    """`db_schema` is the only schema name a query may write in front of a table (usually it writes none)."""
     # 1. The existing read-only guardrail: one statement, SELECT/WITH only, no write keywords
     try:
         sanitize_and_validate_sql(sql)
@@ -82,7 +84,7 @@ def check_query(sql: str, policy: Policy, schema: Dict[str, Dict]) -> CheckResul
 
     # 2. Parse into a syntax tree
     try:
-        tree = parse(sql)
+        tree = parse(sql, dialect)
     except (ParseError, ValueError) as exc:
         return _invalid(f"SQL could not be parsed: {str(exc)[:200]}")
     if not isinstance(tree, exp.Query):
@@ -103,6 +105,9 @@ def check_query(sql: str, policy: Policy, schema: Dict[str, Dict]) -> CheckResul
         if schema_name in SYSTEM_SCHEMAS or name.startswith("pg_") or name in SYSTEM_SCHEMAS:
             return _security(f"System catalog '{schema_name + '.' if schema_name else ''}{name}' is not accessible.",
                              tables)
+        if t.catalog or (schema_name and schema_name != db_schema):
+            # `ehrsql.patients` is not this dataset's `patients`: the name check below would look at the wrong table
+            return _security(f"Table '{t.sql()}' is outside the selected database.", tables)
         tables.add(name)
     unknown = sorted(t for t in tables if t not in mapping)
     forbidden = sorted(t for t in tables if t in mapping and not policy.allows_table(t))
@@ -129,7 +134,7 @@ def check_query(sql: str, policy: Policy, schema: Dict[str, Dict]) -> CheckResul
 
     # 7. Resolve every column to its real table (also expands * into columns)
     try:
-        qualified = qualify(tree.copy(), schema=mapping, dialect=DIALECT, validate_qualify_columns=True,
+        qualified = qualify(tree.copy(), schema=mapping, dialect=dialect, validate_qualify_columns=True,
                             quote_identifiers=False)
     except OptimizeError as exc:
         return _invalid(f"Column check failed: {str(exc)[:200]}", tables)
@@ -138,6 +143,13 @@ def check_query(sql: str, policy: Policy, schema: Dict[str, Dict]) -> CheckResul
     for table, column in _base_columns(qualified):
         if column in policy.denied_columns.get(table, ()):
             return _security(f"Role '{policy.role}' may not use column {table}.{column}.", tables)
+
+    # 8b. strict_masks: a masked value must not be guessable through a filter ("WHERE ssn LIKE '999-1%'") or a sort order
+    if policy.strict_masks:
+        hit = _masked_outside_output(qualified, policy)
+        if hit:
+            return _security(f"Role '{policy.role}' may see {hit} only in masked form, so it cannot be used to filter, "
+                             "join, group or sort.", tables)
 
     root = build_scope(qualified)
     select = root.expression if root else None
@@ -184,6 +196,25 @@ def _base_columns(qualified: exp.Expression) -> Iterable[Tuple[str, str]]:
             source = scope.sources.get(col.table)
             if isinstance(source, exp.Table):
                 yield source.name.lower(), col.name.lower()
+
+
+def _masked_outside_output(qualified: exp.Expression, policy: Policy) -> Optional[str]:
+    """First masked column used anywhere but as a plain output column (or a masked output expression)."""
+    for scope in traverse_scope(qualified):
+        select = scope.expression
+        for col in scope.columns:
+            source = scope.sources.get(col.table)
+            if not isinstance(source, exp.Table):
+                continue
+            table, name = source.name.lower(), col.name.lower()
+            if name not in policy.masked_columns.get(table, ()):
+                continue
+            in_output = isinstance(select, exp.Select) and any(
+                p is col or any(c is col for c in p.find_all(exp.Column)) for p in select.expressions)
+            # inside an output expression, a CASE or comparison would turn the hidden value into a visible yes/no
+            if not in_output or col.find_ancestor(exp.Case, exp.If, exp.Predicate, exp.AggFunc, exp.Window):
+                return f"{table}.{name}"
+    return None
 
 
 def _sources(expression: exp.Expression, scope: Scope, depth: int = 0) -> Set[Tuple[str, str]]:

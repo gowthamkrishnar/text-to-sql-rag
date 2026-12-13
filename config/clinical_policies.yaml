@@ -1,0 +1,89 @@
+# Roles of the clinical mode, per dataset. Same rule keys as rbac_policies.yaml (tables, denied_columns,
+# masked_columns, aggregate_only, row_filters) plus three clinical ones. All are enforced by Python code in
+# backend/app/security/, never by the prompt:
+#
+#   min_group_size: 10       no result row may describe fewer than 10 different patients (small-cell suppression,
+#                            app/security/small_cells.py). If the group size cannot be worked out, the query is refused.
+#   generalize_columns       {patients: {birthdate: year}} = the query only ever sees 1 January of the birth year.
+#   strict_masks: true       a masked column may be selected (it shows as [MASKED]) but not used to filter, join, group or
+#                            sort, so its value cannot be guessed step by step.
+#
+# A role that is not listed under a dataset has no access to it at all.
+# {provider_id} in a row filter is filled from the signed-in user's entry in config/users.yaml.
+
+datasets:
+  synthea:
+    roles:
+      admin:
+        description: Data protection officer / database owner. Sees everything; every query is written to the audit log.
+        tables: "*"
+
+      clinician:
+        description: >
+          Treating doctor. Full clinical data, but only for patients on their own care team. Government ID numbers are
+          masked because treatment does not need them.
+        tables: "*"
+        masked_columns:
+          patients: [ssn, drivers, passport]
+          payer_transitions: [memberid]
+        strict_masks: true
+        row_filters:
+          patients: "id IN (SELECT patient FROM care_team WHERE provider = '{provider_id}')"
+          care_team: "provider = '{provider_id}'"
+          encounters: &mine "patient IN (SELECT patient FROM care_team WHERE provider = '{provider_id}')"
+          conditions: *mine
+          medications: *mine
+          observations: *mine
+          procedures: *mine
+          careplans: *mine
+          allergies: *mine
+          immunizations: *mine
+          devices: *mine
+          supplies: *mine
+          imaging_studies: *mine
+          payer_transitions: *mine
+          claims: &mine_claims "patientid IN (SELECT patient FROM care_team WHERE provider = '{provider_id}')"
+          claims_transactions: *mine_claims
+
+      care_coordinator:
+        description: >
+          Schedules visits and refills. Sees contact details, appointments and the medication list; no diagnoses, labs or
+          other clinical tables, and no column that gives the medical reason away.
+        tables: [patients, encounters, medications, providers, organizations, payers, care_team]
+        denied_columns:
+          patients: [ssn, drivers, passport, income, healthcare_expenses, healthcare_coverage, race, ethnicity]
+          encounters: [code, description, reasoncode, reasondescription]
+          medications: [reasoncode, reasondescription]
+        masked_columns:
+          patients: [birthdate, birthplace, maiden]
+        strict_masks: true
+
+      researcher:
+        description: >
+          Population statistics only. Counts, sums and averages over groups of at least 10 patients; no direct identifiers;
+          birth dates reduced to the birth year.
+        tables: [patients, encounters, conditions, medications, observations, procedures, careplans, allergies,
+                 immunizations, devices, supplies, payers, organizations]
+        denied_columns:
+          patients: [ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, birthplace, address, zip, fips,
+                     lat, lon]
+          devices: [udi]
+        generalize_columns:
+          patients: {birthdate: year, deathdate: year}
+        aggregate_only: true
+        min_group_size: 10
+
+  ehrsql:
+    # MIMIC-IV demo: already de-identified, no names, no care team. Clinicians and coordinators have no access because
+    # there is nothing here that links a patient to them.
+    roles:
+      admin:
+        description: Sees everything; every query is written to the audit log.
+        tables: "*"
+      researcher:
+        description: Counts, sums and averages over groups of at least 10 patients; birth dates reduced to the year.
+        tables: "*"
+        generalize_columns:
+          patients: {dob: year, dod: year}
+        aggregate_only: true
+        min_group_size: 10

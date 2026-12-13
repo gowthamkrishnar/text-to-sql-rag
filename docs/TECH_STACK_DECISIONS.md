@@ -69,6 +69,7 @@ We did not measure GPT or Claude, so we make no claim about them.
 
 Measured on 237 EHRSQL test questions with 36 tables (`results/clinical/retrieval_models.json`; table in section 5 of the evaluation report). Two lessons:
 
+0. Retrieval saved tokens, not mistakes: accuracy with the full schema in the prompt was the same within noise up to 215 tables (section 6 of the report).
 1. Vector search on table descriptions alone is weak for every model, because questions do not mention linking tables.
 2. With tables from solved examples, the models are close together, and the order on the validation split is not the order on the test split. That is what noise looks like.
 

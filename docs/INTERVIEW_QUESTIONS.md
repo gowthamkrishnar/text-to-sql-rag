@@ -9,10 +9,10 @@ A care team asks a question in English and gets a table, a chart and the SQL. A 
 Their data is in databases, and most clinicians do not write SQL. "Which of my patients have not had an HbA1c in six months?" should not need a ticket to the IT department. But whoever asks must only see what they are allowed to.
 
 **3. Why not put the whole schema in the prompt?**
-It costs tokens on every question, and it shows every role the names of tables it may not use. Be precise about accuracy: with a large context window the full schema may still work. The scale test compares both, at 17 to more than 200 tables; quote its result, not a general claim.
+Not because of accuracy. I measured it: with 215 tables the full schema was right on 26 of 30 questions and retrieval on 25 of 30, no real difference (`results/clinical/scale_accuracy.json`, gemini-3.1-flash-lite). The reasons are cost and control. The full schema needed about 18,600 tokens per question at 215 tables, retrieval about 3,900. And every role would read the names of tables it may not use. Saying "retrieval makes it more accurate" would be wrong for my data.
 
 **4. With only 18 tables, why use retrieval at all?**
-For 18 tables it is mainly tidiness, cost and the role filter. The reason to build it is what happens later. In the scale test I added unrelated tables up to 215: the prompt still contained every needed table for 221 of 237 questions, against 230 of 237 with 17 tables (`results/clinical/scale_recall.json`, e5-base-v2). The prompt stays the same size, while a full schema grows with every table. Honest limit: my extra tables were unrelated; a real hospital has many similar ones, and adding the 19 similar Synthea tables caused most of the drop.
+For 18 tables the gain is small: about 3,300 instead of 4,400 tokens, and the role filter. It pays off as the database grows, because the prompt stays the same size. I checked that it keeps finding the right tables: with 215 tables the prompt still had every needed table for 221 of 237 questions, against 230 of 237 with 17 (`results/clinical/scale_recall.json`, e5-base-v2). Two honest limits: my extra tables were unrelated, while a real hospital has many similar ones; and both variants used the same retrieved solved examples, so the examples may matter more than the table selection.
 
 **5. How does retrieval find a table the question never mentions?**
 Through solved examples. Vector search on table descriptions alone finds under half of the needed tables in its top 5. I take the tables used by the three most similar solved questions, then follow foreign keys. `LangChainRetriever.retrieve()`.
@@ -45,7 +45,7 @@ The injection can only change the SQL text. The SQL then goes through the same c
 With Gemini the question and schema leave the machine; result rows do not. A question can contain a name, so real patient data needs a contract with the provider or a local model. Locally nothing leaves, and the code refuses to mix a local model with cloud embeddings. The price is accuracy and speed; look up the measured difference first.
 
 **15. How accurate is it?**
-Give the strict number on EHRSQL with its interval, then the context: 94 patients, templated questions, examples from the train split. Then the abstention rate. Do not quote the 30 own questions as the headline.
+Give the strict number on EHRSQL with its interval, then the context: 94 patients, templated questions, examples from the train split. Then the abstention rate, and RS(10), which is much lower because each wrong answer costs ten points. Do not quote the 30 own questions as the headline.
 
 **16. What is the difference between strict and lenient accuracy?**
 Strict: the same table as the reference. Lenient also accepts extra or missing columns. The project used to report only lenient; I report both.

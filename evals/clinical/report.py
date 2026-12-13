@@ -171,7 +171,11 @@ def scale(L: List[str]) -> None:
         for t, p in acc.get("comparison", {}).items():
             L.append(f"\nAt {t} tables: only retrieval right {p['only_first_right']}, only full schema right {p['only_second_right']}, "
                      f"exact McNemar p = {p['p_value']:.3g}.")
-        L += ["", "The full schema still fitted into the model's context window at every size tested. Source: `scale_accuracy.json`.", ""]
+        L += ["", "What it means: on these questions retrieval did **not** make the answers more accurate. Strict accuracy is the same within noise at "
+              "every size, also with the whole schema in the prompt. What retrieval changes is the prompt: it stays about the same size while the "
+              "full schema grows with every table, and it keeps forbidden tables out. The full schema never overflowed the model's context window in this test, "
+              "so the breaking point lies above the largest size and was not found. Both arms got the same retrieved solved examples, which also helps the full-schema "
+              "arm to find the right tables. Source: `scale_accuracy.json`.", ""]
     else:
         L += [f"Accuracy and prompt tokens, retrieval against full schema: {MISSING} (`scale_accuracy.json` does not exist).", ""]
     if (common.RESULTS / "scale.png").exists():
@@ -193,6 +197,11 @@ def spider2(L: List[str]) -> None:
           f"{num(((s.get('retrieval') or {}).get('input_tokens') or {}).get('median'))} tokens",
           f"* Accuracy with the full schema: {w((s.get('full_schema') or {}).get('accuracy'))}, median prompt "
           f"{num(((s.get('full_schema') or {}).get('input_tokens') or {}).get('median'))} tokens"]
+    every = common.load("spider2_lite_recall")
+    if every:
+        e = every["summary"]
+        L.append(f"* Table recall on all {e['tasks']} local tasks: every needed table found for {w(e['all_gold_tables_found'])} of those with "
+                 f"published SQL (`spider2_lite_recall.json`)")
     if s.get("comparison"):
         p = s["comparison"]
         L.append(f"* Only retrieval right: {p['only_first_right']}, only full schema right: {p['only_second_right']}, exact McNemar p = {p['p_value']:.3g}")

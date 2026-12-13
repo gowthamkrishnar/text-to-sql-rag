@@ -157,7 +157,8 @@ def plot() -> None:
             if not rs:
                 continue
             x, a = [r["tables"] for r in rs], [r["strict_accuracy"] for r in rs]
-            axes[1].errorbar(x, [v["pct"] for v in a], yerr=[[v["pct"] - v["low"] for v in a], [v["high"] - v["pct"] for v in a]],
+            shift = -1.5 if arm == "retrieval" else 1.5       # only so that the two intervals do not cover each other
+            axes[1].errorbar([t + shift for t in x], [v["pct"] for v in a], yerr=[[v["pct"] - v["low"] for v in a], [v["high"] - v["pct"] for v in a]],
                              marker="o", lw=2, capsize=3, color=color, label=label)
             axes[2].plot(x, [r["input_tokens"]["median"] for r in rs], marker="o", lw=2, color=color, label=label)
         axes[1].legend(frameon=False, fontsize=8, loc="lower left")

@@ -89,13 +89,14 @@ def main() -> None:
     if acc:
         for r in acc["rows"]:
             add(f"Scale accuracy, {r['tables']} tables, {r['arm'].replace('_', ' ')}", f"{cell(r['strict_accuracy'])}, median {r['input_tokens']['median']:,.0f} tokens", "Strict accuracy with 1 model call, no repairs", "`results/clinical/scale_accuracy.json`",
-                "\"Compare the two arms at the same size, and look at the tokens as well.\"")
+                "\"Accuracy was the same with and without retrieval; the prompt was much smaller. Run on gemini-3.1-flash-lite.\"")
     else:
         add("Scale accuracy, retrieval vs full schema", MISSING, "Accuracy and tokens by number of tables", "`results/clinical/scale_accuracy.json`", "")
     sp = common.load("spider2_lite")
     if sp:
         s = sp["summary"]
-        add("Spider 2.0-Lite, tables found", cell(s["all_gold_tables_found"]), "Local tasks with published gold SQL", "`results/clinical/spider2_lite.json`", "\"Only 24 of the 135 local tasks publish their gold SQL.\"")
+        every = common.load("spider2_lite_recall") or sp
+        add("Spider 2.0-Lite, tables found", cell(every["summary"]["all_gold_tables_found"]), "Local tasks with published gold SQL", "`results/clinical/spider2_lite_recall.json`", "\"Only 24 of the 135 local tasks publish their gold SQL.\"")
         for arm in ("retrieval", "full_schema"):
             add(f"Spider 2.0-Lite accuracy, {arm.replace('_', ' ')}", cell((s.get(arm) or {}).get("accuracy")), "Benchmark's own comparison", "`results/clinical/spider2_lite.json`", "\"A hard benchmark; one call per task, no agent loop.\"")
     head = ["Fact", "Value", "Exact meaning", "Source", "How to say it honestly"]

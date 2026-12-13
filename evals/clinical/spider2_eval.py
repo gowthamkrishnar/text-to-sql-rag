@@ -161,7 +161,7 @@ def main() -> None:
     if done:
         summary["comparison"] = paired({c["id"]: c["retrieval"]["correct"] for c in done},
                                        {c["id"]: c["full_schema"]["correct"] for c in done})
-    common.save("spider2_lite", {"meta": common.meta(model=llm.provider, embedding=a.embedding, complete=not stopped),
+    common.save("spider2_lite", {"meta": common.meta(model=None if a.recall_only else llm.provider, embedding=a.embedding, complete=not stopped),
                                  "summary": summary, "cases": cases})
     print(json.dumps({k: v for k, v in summary.items() if k != "per_database"}, indent=1))
 

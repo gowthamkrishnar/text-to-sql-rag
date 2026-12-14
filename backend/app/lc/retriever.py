@@ -38,6 +38,7 @@ from app.services.rag_service import build_cards, expand_tables, norm_question
 
 logger = logging.getLogger(__name__)
 
+BUILD_BATCH = 20   # texts embedded and saved together while building an index
 EXAMPLES_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "rag_examples.json")
 
 
@@ -118,20 +119,34 @@ class LangChainRetriever:
         with self._lock:
             if self._built:
                 return
-            if self.table_store._collection.count() < len(self.cards):
-                docs = [Document(page_content=card, metadata={"kind": "table", "table": t})
-                        for t, card in self.cards.items()]
-                self.table_store.add_documents(docs, ids=[f"table:{t}" for t in self.cards])
+            docs = {f"table:{t}": Document(page_content=card, metadata={"kind": "table", "table": t})
+                    for t, card in self.cards.items()}
+            self._add_missing(self.table_store, docs)
             if self.example_store._collection.count() < len(self.examples):
-                docs = []
+                docs = {}
                 for ex in self.examples:
                     # sql None = an example of a question the database cannot answer (clinical mode)
                     used = self._tables_of(ex["sql"]) if ex["sql"] else set()
                     meta: Dict[str, Any] = {"kind": "example", "sql": ex["sql"] or "", "tables": ",".join(sorted(used))}
                     meta.update({_flag(t): (t in used) for t in self.all_tables})
-                    docs.append(Document(page_content=ex["question"], metadata=meta))
-                self.example_store.add_documents(docs, ids=[ex["id"] for ex in self.examples])
+                    docs[ex["id"]] = Document(page_content=ex["question"], metadata=meta)
+                self._add_missing(self.example_store, docs)
             self._built = True
+
+    @staticmethod
+    def _add_missing(store: Chroma, docs: Dict[str, Document]) -> None:
+        """
+        Embeds and saves in small batches, skipping what is already stored. If the embedding service hits its limit
+        half-way, the saved batches stay and the next call continues from there (EHRSQL has about 1,000 examples, which
+        is more than the free Gemini limit of one day).
+        """
+        if store._collection.count() >= len(docs):
+            return
+        have = set(store.get(include=[])["ids"])
+        missing = [i for i in docs if i not in have]
+        for start in range(0, len(missing), BUILD_BATCH):
+            ids = missing[start:start + BUILD_BATCH]
+            store.add_documents([docs[i] for i in ids], ids=ids)
 
     def _tables_of(self, sql: str) -> Set[str]:
         """Tables an example uses, as they are named in this schema ('patients', or 'ehrsql.patients' in a big catalogue)."""

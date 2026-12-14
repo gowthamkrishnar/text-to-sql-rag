@@ -58,6 +58,12 @@ The script starts PostgreSQL, loads both datasets on the first run, builds backe
 bash scripts/demo_clinical.sh --local
 ```
 
+Before a demo, build the search index once (free Gemini limit: 1,000 embeddings a day), then restart the backend:
+
+```bash
+backend/venv/bin/python scripts/build_clinical_index.py && docker compose restart backend
+```
+
 **Results.** [`results/CLINICAL_EVAL_REPORT.md`](results/CLINICAL_EVAL_REPORT.md) has every number with its source file, confidence interval and limits; the
 dashboard's Evaluation page reads the same files. Anything without a result file is marked NOT MEASURED. To run the evaluations:
 

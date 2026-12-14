@@ -152,3 +152,8 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - shadcn/ui components are files you copy into a project. The few needed here (button, card, badge, fields) are written by hand in that style, without the Radix library, so every line can be read and explained.
 - The original pages became one "University demo" page plus History, Tables and Evaluation; all their functions are kept.
 
+
+## Running it in Docker (14 December 2026)
+- The backend image uses Python 3.13, the version the tests run on; the pinned numpy no longer supports 3.11.
+- The free Gemini limit is 1,000 embeddings a day, and the EHRSQL examples alone are 998. The search index is therefore saved in batches of 20 and continues where it stopped, and `scripts/build_clinical_index.py` reuses embeddings the evaluations already made.
+- When the table search is not available, the app still answers, using every table the role may use, and the dashboard now says so.

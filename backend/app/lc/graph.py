@@ -571,6 +571,8 @@ def public_result(state: PipelineState) -> Dict[str, Any]:
         "truncated": bool(state.get("truncated")),
         "masked_columns": state.get("masked_columns") or [],
         "tables_retrieved": state.get("tables") or [],
+        # True = the search did not work (for example the daily embedding limit), so every allowed table was sent instead
+        "retrieval_fallback": bool(state.get("retrieval_note")),
         "table_scores": [{"table": t, "score": s} for t, s in state.get("table_scores") or []],
         "rerank_scores": [{"table": t, "score": s} for t, s in state.get("rerank_scores") or []],
         "suppressed": bool(state.get("suppressed")),

@@ -8,6 +8,17 @@ export function RetrievedTables({ result }) {
   const added = sent.filter((t) => !scored.some((s) => s.table === t));
   if (!sent.length) return <p className="px-4 py-4 text-sm text-muted-foreground">The question was stopped before retrieval.</p>;
 
+  // No search happened, so there are no scores to show. Say so instead of inventing a reason for the tables.
+  if (result.retrieval_fallback)
+    return (
+      <div className="space-y-2 px-4 py-4 text-sm">
+        <p>The table search was not available, often because the daily embedding limit is used up.</p>
+        <p className="text-muted-foreground">
+          All {sent.length} tables this role may use were sent instead: <span className="font-mono">{sent.join(", ")}</span>
+        </p>
+      </div>
+    );
+
   return (
     <div className="space-y-3 px-4 py-4">
       <ol className="space-y-2">

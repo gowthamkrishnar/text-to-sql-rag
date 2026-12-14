@@ -85,6 +85,17 @@ describe("clinical page", () => {
     await screen.findByText(/not recorded/);
   });
 
+  it("says openly when the table search was not available", async () => {
+    const key = `POST /clinical/ask dr_reilly ${HBA1C}`;
+    const original = recorded[key];
+    recorded[key] = { ...original, retrieval_fallback: true, table_scores: [] };
+    await open();
+    clickExample(HBA1C);
+    await screen.findByText(/table search was not available/);
+    expect(screen.queryByText(/similar solved question/)).toBeNull();
+    recorded[key] = original;
+  });
+
   it("offers local models only when they are available", async () => {
     await open();
     expect(screen.getByRole("option", { name: /Llama.*not available/ }).disabled).toBe(true);

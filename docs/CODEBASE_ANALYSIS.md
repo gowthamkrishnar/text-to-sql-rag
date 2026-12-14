@@ -89,7 +89,7 @@ The system connects a React frontend to a FastAPI backend, which brokers communi
 *   **Networking:** Axios
 
 **Backend (`backend/requirements.txt`):**
-*   **Language:** Python 3.11+
+*   **Language:** Python 3.12+
 *   **Framework:** FastAPI, Uvicorn
 *   **Database:** SQLAlchemy (ORM), psycopg2-binary (PostgreSQL Driver)
 *   **Security & Utilities:** sqlparse (AST parsing), pandas, openpyxl, reportlab (Exports)

@@ -1,4 +1,5 @@
-FROM python:3.11-slim
+# Same Python version as the local tests; the pinned numpy needs 3.12 or newer
+FROM python:3.13-slim
 
 WORKDIR /app
 

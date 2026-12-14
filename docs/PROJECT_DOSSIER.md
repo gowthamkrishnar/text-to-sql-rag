@@ -40,7 +40,7 @@ Text To SQL/
 ├── scratch/
 │   └── generate_benchmark_50.py              # One-off benchmark execution script generating 50-test-case report
 ├── docker/
-│   ├── backend.Dockerfile                     # Docker container specification for Python 3.11 FastAPI backend
+│   ├── backend.Dockerfile                     # Docker container specification for Python 3.13 FastAPI backend
 │   └── frontend.Dockerfile                    # Multi-stage Docker container specification for Next.js frontend
 ├── database/
 │   └── init.sql                               # PostgreSQL DDL schema & multi-domain seed data (12 tables)
@@ -173,7 +173,7 @@ All versions cited directly from package management files:
 
 ### 4.3 Containerization & Database Images
 * **PostgreSQL**: `postgres:16-alpine` (`docker-compose.yml:L3`)
-* **Backend Base Image**: `python:3.11-slim` (`docker/backend.Dockerfile:L1`)
+* **Backend Base Image**: `python:3.13-slim` (`docker/backend.Dockerfile:L1`)
 * **Frontend Base Image**: `node:20-alpine` (`docker/frontend.Dockerfile:L2, L13`)
 
 ---

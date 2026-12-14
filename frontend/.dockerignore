@@ -1,0 +1,5 @@
+# node_modules from a Mac would overwrite the Linux packages that `npm ci` installs in the image.
+node_modules
+dist
+.env
+.env.*

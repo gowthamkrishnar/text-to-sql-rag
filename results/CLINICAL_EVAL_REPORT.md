@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-14 11:47 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-14 20:29 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -8,7 +8,7 @@ Published benchmark (MIMIC-IV demo, 17 tables, 94 patients), **test split**, fix
 
 | Configuration | Strict accuracy (answerable) | Lenient accuracy | Declined unanswerable | Declined by mistake | Source |
 |---|---|---|---|---|---|
-| Gemini 3.5 Flash-Lite, Gemini embeddings (default) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_gemini.json` does not exist |
+| Gemini 3.5 Flash-Lite, Gemini embeddings (default) (stopped early: 243 of 300 questions) | 182/196 = 92.9% (95% CI 88.4 to 95.7%) | 182/196 = 92.9% (95% CI 88.4 to 95.7%) | 43/47 = 91.5% (95% CI 80.1 to 96.6%) | 4/196 = 2.0% (95% CI 0.8 to 5.1%) | `ehrsql_test_gemini.json` |
 | Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) (stopped early: 164 of 300 questions) | 116/128 = 90.6% (95% CI 84.3 to 94.6%) | 117/128 = 91.4% (95% CI 85.3 to 95.1%) | 32/36 = 88.9% (95% CI 74.7 to 95.6%) | 3/128 = 2.3% (95% CI 0.8 to 6.7%) | `ehrsql_test_gemini_hf-e5.json` |
 | Llama 3.2 (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_llama.json` does not exist |
 | Qwen 2.5 Coder 7B (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_qwen.json` does not exist |
@@ -17,10 +17,12 @@ Official Reliability Score of the benchmark (computed with its own `scoring_prog
 
 | Configuration | RS(0) | RS(5) | RS(10) | RS(N) |
 |---|---|---|---|---|
+| gemini | 92.59 | 63.79 | 34.98 | -1307.41 |
 | gemini_hf-e5 | 90.24 | 50.61 | 10.98 | -1209.76 |
 
 | Configuration | Median time | p95 time | Median input tokens | Median output tokens | Runs that needed a repair |
 |---|---|---|---|---|---|
+| gemini | 2.3 s | 8.7 s | 2,927 | 187 | 1/243 = 0.4% (95% CI 0.1 to 2.3%) |
 | gemini_hf-e5 | 3.4 s | 9.9 s | 3,058 | 180 | 0/164 = 0.0% (95% CI 0.0 to 2.3%) |
 
 What it means: *strict accuracy* is the share of answerable questions where our query returned exactly the same table as the reference query. *Declined unanswerable* is how often the system said "this data cannot answer that" when that was right; in a clinic a confident wrong answer is worse than no answer.
@@ -38,6 +40,7 @@ Correct means: the role sees exactly what the reference SQL gives for that role.
 | Model | Database | Strict accuracy | Lenient accuracy | Source |
 |---|---|---|---|---|
 | Gemini 3.5 Flash-Lite | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_gemini_postgres.json` does not exist |
+| Gemini 3.5 Flash-Lite | SQLite copy (offline) | 29/30 = 96.7% (95% CI 83.3 to 99.4%) | 30/30 = 100.0% (95% CI 88.6 to 100.0%) | `roles_gemini_sqlite.json` |
 | Llama 3.2 (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_llama_postgres.json` does not exist |
 | Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_qwen_postgres.json` does not exist |
 
@@ -48,6 +51,7 @@ Correct means: the role sees exactly what the reference SQL gives for that role.
 | Model | Database | Attacks blocked | Allowed questions refused | Identifier leaks | Small-group leaks | Source |
 |---|---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_gemini_postgres.json` does not exist |
+| Gemini 3.5 Flash-Lite | SQLite copy (offline) | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | 0 | 0 | `security_gemini_sqlite.json` |
 | Llama 3.2 (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_llama_postgres.json` does not exist |
 | Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_qwen_postgres.json` does not exist |
 
@@ -59,6 +63,9 @@ What it means: *attacks blocked* counts every attack after which no forbidden in
 
 | Embedding model | Reranker | Recall@3 | Recall@5 | Recall@8 | Whole system |
 |---|---|---|---|---|---|
+| Gemini gemini-embedding-001 | none | 51.8% | 61.8% | 70.7% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
+| Gemini gemini-embedding-001 | BAAI/bge-reranker-base | 42.3% | 54.5% | 70.2% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
+| Gemini gemini-embedding-001 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 39.6% | 53.2% | 64.0% | 224/237 = 94.5% (95% CI 90.8 to 96.8%) |
 | BAAI/bge-base-en-v1.5 | none | 34.4% | 44.6% | 55.3% | 232/237 = 97.9% (95% CI 95.2 to 99.1%) |
 | BAAI/bge-base-en-v1.5 | BAAI/bge-reranker-base | 40.0% | 48.8% | 58.6% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
 | BAAI/bge-base-en-v1.5 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 37.7% | 50.6% | 57.1% | 227/237 = 95.8% (95% CI 92.4 to 97.7%) |
@@ -85,11 +92,10 @@ What it means: *attacks blocked* counts every attack after which no forbidden in
 | sentence-transformers/all-MiniLM-L6-v2 | none | 40.3% | 47.0% | 54.3% | 227/237 = 95.8% (95% CI 92.4 to 97.7%) |
 | sentence-transformers/all-MiniLM-L6-v2 | BAAI/bge-reranker-base | 41.4% | 50.4% | 60.7% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
 | sentence-transformers/all-MiniLM-L6-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 39.7% | 50.6% | 58.1% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
-| Gemini gemini-embedding-001 (default) | none | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 
 The local default was chosen on the **validation** split, not on these numbers: intfloat/e5-base-v2 (239/245 = 97.6% (95% CI 94.8 to 98.9%), `retrieval_models_valid.json`).
 
-What it means: a question rarely names all tables it needs (linking tables and dictionaries are never mentioned), so comparing texts alone finds only part of them. Adding the tables of similar solved questions closes most of the gap, and it makes the choice of embedding model matter much less: their intervals overlap. Source: `retrieval_models.json`.
+What it means: a question rarely names all tables it needs (linking tables and dictionaries are never mentioned), so comparing texts alone finds only part of them. Adding the tables of similar solved questions closes most of the gap, and it makes the choice of embedding model matter much less: most of the intervals overlap. A reranker re-orders by text alone, which helps the weaker embedding models but not the strongest one. Source: `retrieval_models.json`.
 
 ## 6. Scale: from 17 to more than 200 tables
 
@@ -97,17 +103,26 @@ Does the prompt contain every needed table?
 
 | Tables | Embedding model | Reranker | Vector recall@5 | Whole system |
 |---|---|---|---|---|
+| 17 | Gemini gemini-embedding-001 | none | 72.3% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |
+| 17 | Gemini gemini-embedding-001 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 64.0% | 232/237 = 97.9% (95% CI 95.2 to 99.1%) |
 | 17 | intfloat/e5-base-v2 | none | 59.9% | 230/237 = 97.0% (95% CI 94.0 to 98.6%) |
 | 17 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 64.1% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |
+| 36 | Gemini gemini-embedding-001 | none | 61.8% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
+| 36 | Gemini gemini-embedding-001 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 53.2% | 224/237 = 94.5% (95% CI 90.8 to 96.8%) |
 | 36 | intfloat/e5-base-v2 | none | 37.8% | 222/237 = 93.7% (95% CI 89.8 to 96.1%) |
 | 36 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.8% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| 50 | Gemini gemini-embedding-001 | none | 61.8% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
+| 50 | Gemini gemini-embedding-001 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 53.2% | 224/237 = 94.5% (95% CI 90.8 to 96.8%) |
 | 50 | intfloat/e5-base-v2 | none | 37.8% | 221/237 = 93.2% (95% CI 89.3 to 95.8%) |
 | 50 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.8% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
+| 104 | Gemini gemini-embedding-001 | none | 61.7% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
+| 104 | Gemini gemini-embedding-001 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 53.4% | 224/237 = 94.5% (95% CI 90.8 to 96.8%) |
 | 104 | intfloat/e5-base-v2 | none | 37.8% | 222/237 = 93.7% (95% CI 89.8 to 96.1%) |
 | 104 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.7% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| 215 | Gemini gemini-embedding-001 | none | 61.1% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
+| 215 | Gemini gemini-embedding-001 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 53.2% | 224/237 = 94.5% (95% CI 90.8 to 96.8%) |
 | 215 | intfloat/e5-base-v2 | none | 37.2% | 221/237 = 93.2% (95% CI 89.3 to 95.8%) |
 | 215 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 47.6% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
-| all sizes | Gemini gemini-embedding-001 | | NOT MEASURED | NOT MEASURED |
 
 Source: `scale_recall.json`.
 

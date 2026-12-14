@@ -148,7 +148,8 @@ def retrieval(L: List[str]) -> None:
               f"({w(best['whole_system']['all_tables_found'])}, `retrieval_models_valid.json`)."]
     L += ["", "What it means: a question rarely names all tables it needs (linking tables and dictionaries are never mentioned), so comparing "
           "texts alone finds only part of them. Adding the tables of similar solved questions closes most of the gap, and it makes the choice "
-          "of embedding model matter much less: their intervals overlap. Source: `retrieval_models.json`.", ""]
+          "of embedding model matter much less: most of the intervals overlap. A reranker re-orders by text alone, which "
+          "helps the weaker embedding models but not the strongest one. Source: `retrieval_models.json`.", ""]
 
 
 def scale(L: List[str]) -> None:

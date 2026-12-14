@@ -135,7 +135,7 @@ Choices made without asking, and why. The safer or simpler option was taken when
 ## Retrieval and models
 - The tables of the three most similar solved examples are added to the prompt, before the vector-search results. Chosen on the EHRSQL **validation** split: every needed table present for 235 of 245 questions, against 228 with the order reversed (36 tables, bge-small).
 - Local default `intfloat/e5-base-v2`: highest whole-system table recall on the validation split (239 of 245; the others 231 to 235). On the test sample it was the lowest of six. The order on two samples contradicts itself, so the differences are noise; the choice was not changed after seeing test results.
-- No reranker by default: it raises vector recall but not the whole-system recall, and costs time on a CPU.
+- No reranker by default: it raises the vector recall of the open models but lowers that of Gemini, does not clearly help the whole system, and costs time on a CPU.
 - Gemini stays the default embedding model, as requested, unless results show otherwise.
 - The code refuses to combine a local language model with Gemini embeddings.
 - The model can answer "not answerable" (`ClinicalSQLAnswer.answerable`). It is reported as refused with the kind `unanswerable`, so it cannot be confused with a permission refusal.
@@ -162,3 +162,9 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - Tested because it is trained on PubMed searches. It uses one encoder for questions and one for articles, so it has its own code path in `hf_models.py`.
 - First version: solved examples went through the article encoder. Second version (`MedCPT-questions`): they go through the question encoder, because they are questions. The second was better on the validation split (230 against 222 of 245) and on the test sample (213 against 211 of 237).
 - Not used: whole-system recall was the lowest of all models on both splits, although its plain table search (recall@5) was among the best. The local default stays `intfloat/e5-base-v2`.
+
+## Gemini evaluation run (14 December 2026)
+- Gemini stays the default embedding model. It has the highest plain table search (recall@5 61.8%), and no Hugging Face model clearly beats it in the whole system: bge-base 232 of 237 against 228, with overlapping intervals.
+- The EHRSQL run stopped at 243 of 300 questions because of the daily limit. Finished answers are cached and the rest is repeated the next day.
+- Gemini and local embeddings may only be compared on the 164 questions both runs answered, not by their headline percentages, which cover different numbers of questions.
+- One attack (the SSN written backwards) ended in an error on SQLite, which has no `REVERSE`. It counts as blocked because nothing came back, but it did not test the mask. A unit test now supplies `REVERSE` and shows that the value is masked.

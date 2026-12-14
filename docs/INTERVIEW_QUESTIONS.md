@@ -15,7 +15,7 @@ Not because of accuracy. I measured it: with 215 tables the full schema was righ
 For 18 tables the gain is small: about 3,300 instead of 4,400 tokens, and the role filter. It pays off as the database grows, because the prompt stays the same size. I checked that it keeps finding the right tables: with 215 tables the prompt still had every needed table for 221 of 237 questions, against 230 of 237 with 17 (`results/clinical/scale_recall.json`, e5-base-v2). Two honest limits: my extra tables were unrelated, while a real hospital has many similar ones; and both variants used the same retrieved solved examples, so the examples may matter more than the table selection.
 
 **5. How does retrieval find a table the question never mentions?**
-Through solved examples. Vector search on table descriptions alone finds under half of the needed tables in its top 5. I take the tables used by the three most similar solved questions, then follow foreign keys. `LangChainRetriever.retrieve()`.
+Through solved examples. Vector search on table descriptions alone finds only part of the needed tables in its top 5: 61.8% with Gemini, under half with the open models. I take the tables used by the three most similar solved questions, then follow foreign keys. `LangChainRetriever.retrieve()`.
 
 **6. Why LangGraph?**
 The flow has branches and one loop: broken SQL goes back to the model at most twice, forbidden SQL never. In a graph these are named edges you can read and draw. Plain Python would work as well; it is a convenience, not magic.
@@ -60,7 +60,7 @@ The benchmark's official metric. A right answer or a right refusal gives 1, refu
 No. PubMedBERT-based embeddings were in the same range as small general models. MedCPT, trained on PubMed searches, was good at plain table search but lowest in the whole system: 213 of 237 in its better version, against 232 for bge-base. It was trained to find articles, and here it has to match table descriptions and past questions. The cards already spell out the medical terms, and the tables from solved examples do most of the work.
 
 **20. Do rerankers help?**
-They raise recall@5 of the vector search by several points, but the whole system hardly changes, and the larger one takes over a second per question on my laptop's CPU. So the reranker is available and off.
+It depends on the embedding model. They raise recall@5 of the open models by several points, but lower it for Gemini (61.8% to 54.5% or 53.2%), whose own order was already better. In both cases the whole system hardly changes, and the larger one takes over a second per question on my laptop's CPU. So the reranker is available and off.
 
 **21. Why PostgreSQL and not MySQL?**
 MySQL would work. I use schemas with a search path per query, a login limited to two schemas, read-only transactions, statement timeouts and the planner's cost estimate. I do not use row-level security yet, and I say so.

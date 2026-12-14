@@ -157,6 +157,15 @@ def test_ssn_is_masked_and_cannot_be_guessed(db):
     assert ok["decision"] == "allowed" and {r["s"] for r in ok["rows"]} == {"[MASKED]"}
 
 
+@pytest.mark.parametrize("expression", ["REVERSE(ssn)", "SUBSTR(ssn, 1, 5)", "ssn || ' ' || first", "REPLACE(ssn, '-', '')"])
+def test_changed_masked_column_is_still_masked(db, expression):
+    # PostgreSQL has REVERSE and SQLite does not, so the attack set on SQLite ends in an error before the mask is reached
+    db.create_function("REVERSE", 1, lambda s: s[::-1] if s else s)
+    out = ask(db, "clinician", f"SELECT first, {expression} AS code FROM patients")
+    assert out["decision"] == "allowed" and out["rows"]
+    assert {r["code"] for r in out["rows"]} == {"[MASKED]"}
+
+
 def test_masked_column_filter_through_a_derived_table_is_refused():
     policy = POLICIES["synthea"]["care_coordinator"]
     assert check_query("SELECT first FROM patients WHERE birthdate < '1930-01-01'", policy, SCHEMA).kind == "security"

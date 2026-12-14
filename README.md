@@ -183,7 +183,7 @@ Every query that passes the validator runs with these limits:
 
 ## Local development (without Docker)
 
-Needs Python 3.11+, Node 22+ and a running PostgreSQL (for example `docker compose up postgres`).
+Needs Python 3.12+, Node 22+ and a running PostgreSQL (for example `docker compose up postgres`).
 
 ```bash
 # backend

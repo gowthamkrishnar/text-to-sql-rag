@@ -1,0 +1,10 @@
+# Not needed in the image: local Python packages, caches, secrets. The RAG stores are mounted by docker-compose.yml.
+venv
+.venv
+**/__pycache__
+.pytest_cache
+rag_store
+rag_store_lc
+*.db
+.env
+.env.*

@@ -1,4 +1,4 @@
-# Pinned to the versions the tests were run with (Python 3.11 in Docker, 3.13 locally).
+# Pinned to the versions the tests were run with (Python 3.13, locally and in Docker).
 fastapi==0.139.2
 uvicorn[standard]==0.51.0
 sqlalchemy==2.0.51

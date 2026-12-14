@@ -76,7 +76,7 @@ def main() -> None:
             if r["reranker"] is None:
                 add(f"Table recall, {r['embedding'].replace('hf:', '')}", f"recall@5 {r['recall@5']}%; whole system {cell(r['whole_system']['all_tables_found'])}",
                     "Vector search alone; then with example tables and foreign keys", "`results/clinical/retrieval_models.json`",
-                    "\"Vector search alone finds under half of the needed tables; tables of similar solved questions close the gap.\"")
+                    f"\"Vector search alone finds {'under half' if r['recall@5'] < 50 else 'only part'} of the needed tables; tables of similar solved questions close the gap.\"")
         if "gemini" not in d["models"]:
             add("Table recall, gemini-embedding-001", MISSING, "Default embedding model", "`results/clinical/retrieval_models.json`", "")
     rec = common.load("scale_recall")

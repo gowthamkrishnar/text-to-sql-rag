@@ -13,7 +13,7 @@ files live in `datasets/` (git-ignored) and are rebuilt by scripts.
 | **Hugging Face models** | Embedding models and rerankers listed below | Hugging Face cache | See each model card |
 
 Models compared: `BAAI/bge-small-en-v1.5`, `BAAI/bge-base-en-v1.5`, `intfloat/e5-base-v2`, `sentence-transformers/all-MiniLM-L6-v2`,
-`nomic-ai/nomic-embed-text-v1.5`, `NeuML/pubmedbert-base-embeddings`, `BAAI/bge-reranker-base`, `cross-encoder/ms-marco-MiniLM-L-6-v2`.
+`nomic-ai/nomic-embed-text-v1.5`, `NeuML/pubmedbert-base-embeddings`, `ncbi/MedCPT-Query-Encoder`, `ncbi/MedCPT-Article-Encoder`, `ncbi/MedCPT-Cross-Encoder` (NCBI, public domain), `BAAI/bge-reranker-base`, `cross-encoder/ms-marco-MiniLM-L-6-v2`.
 
 ## How the Synthea data was made
 

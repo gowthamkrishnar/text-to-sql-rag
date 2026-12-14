@@ -57,7 +57,7 @@ Against what? A single accuracy has an interval, not a significance. For two mod
 The benchmark's official metric. A right answer or a right refusal gives 1, refusing an answerable question 0, and a wrong answer costs a penalty. RS(10) means one wrong answer cancels ten right ones. It rewards a system that knows when to stay silent.
 
 **19. Did the medical embedding model help?**
-Not measurably. PubMedBERT-based embeddings were in the same range as small general models. The cards already spell out the medical terms, and the tables from solved examples do most of the work.
+No. PubMedBERT-based embeddings were in the same range as small general models. MedCPT, trained on PubMed searches, was good at plain table search but lowest in the whole system: 213 of 237 in its better version, against 232 for bge-base. It was trained to find articles, and here it has to match table descriptions and past questions. The cards already spell out the medical terms, and the tables from solved examples do most of the work.
 
 **20. Do rerankers help?**
 They raise recall@5 of the vector search by several points, but the whole system hardly changes, and the larger one takes over a second per question on my laptop's CPU. So the reranker is available and off.

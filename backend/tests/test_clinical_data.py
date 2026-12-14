@@ -125,3 +125,18 @@ def test_reranker_reorders_tables(tmp_path):
                            examples=[], reranker=PreferLabs(), rerank_candidates=17)
     got = r.retrieve("glucose", table_k=2, example_k=0)
     assert got.tables[0] == "labevents" and got.rerank_scores[0] == ("labevents", 1.0)
+
+
+def test_medcpt_uses_the_right_encoder(monkeypatch):
+    """Questions and solved questions go to the question encoder, table cards to the article encoder as title and body."""
+    from app.lc import hf_models
+
+    calls = []
+    monkeypatch.setattr(hf_models, "_first_token_vectors", lambda name, texts, n: calls.append((name, list(texts))) or [[0.0]] * len(texts))
+    m = hf_models.LocalEmbeddings("ncbi/MedCPT-questions")
+    m.embed_query("q")
+    m.embed_documents(["Table: patients\nDescription: people"])
+    m.embed_documents(["How many patients?"])
+    assert calls == [("ncbi/MedCPT-Query-Encoder", ["q"]),
+                     ("ncbi/MedCPT-Article-Encoder", [["Table: patients", "Description: people"]]),
+                     ("ncbi/MedCPT-Query-Encoder", ["How many patients?"])]

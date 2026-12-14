@@ -20,6 +20,10 @@ PREFIXES: Dict[str, tuple] = {
     "intfloat/e5-base-v2": ("query: ", "passage: "),
     "nomic-ai/nomic-embed-text-v1.5": ("search_query: ", "search_document: "),
 }
+# MedCPT (PubMed search, NCBI) is two models: one reads questions, the other reads documents as a title and a body.
+# "-questions" reads the stored solved questions with the question encoder too: they are questions, not articles.
+_MEDCPT = ("ncbi/MedCPT-Query-Encoder", "ncbi/MedCPT-Article-Encoder")
+TWO_ENCODERS: Dict[str, tuple] = {"ncbi/MedCPT": _MEDCPT, "ncbi/MedCPT-questions": _MEDCPT}
 _models: Dict[str, object] = {}
 _lock = threading.Lock()
 
@@ -39,6 +43,25 @@ def _load(name: str, cross: bool):
         return _models[name]
 
 
+def _first_token_vectors(name: str, texts: Sequence, max_length: int) -> List[List[float]]:
+    """The vector of the first token, which is how MedCPT was trained (sentence-transformers would average all tokens)."""
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    with _lock:
+        if name not in _models:
+            _models[name] = (AutoTokenizer.from_pretrained(name), AutoModel.from_pretrained(name).to(_device()).eval())
+        tokenizer, model = _models[name]
+    out: List[List[float]] = []
+    for start in range(0, len(texts), 32):
+        batch = tokenizer(list(texts[start:start + 32]), truncation=True, padding=True, max_length=max_length,
+                          return_tensors="pt").to(model.device)
+        with torch.no_grad():
+            vectors = model(**batch).last_hidden_state[:, 0, :]
+        out += torch.nn.functional.normalize(vectors, dim=1).cpu().tolist()
+    return out
+
+
 class LocalEmbeddings(Embeddings):
     def __init__(self, model: str):
         self.model = model
@@ -50,9 +73,17 @@ class LocalEmbeddings(Embeddings):
         return [[float(x) for x in v] for v in vectors]
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        if self.model in TWO_ENCODERS:
+            if self.model.endswith("-questions") and not any("\n" in t for t in texts):   # table cards have several lines
+                return _first_token_vectors(TWO_ENCODERS[self.model][0], texts, 64)
+            # first line = title, the rest = body
+            pairs = [[t.partition("\n")[0], t.partition("\n")[2]] for t in texts]
+            return _first_token_vectors(TWO_ENCODERS[self.model][1], pairs, 512)
         return self._encode([self.document_prefix + t for t in texts])
 
     def embed_query(self, text: str) -> List[float]:
+        if self.model in TWO_ENCODERS:
+            return _first_token_vectors(TWO_ENCODERS[self.model][0], [text], 64)[0]
         return self._encode([self.query_prefix + text])[0]
 
 

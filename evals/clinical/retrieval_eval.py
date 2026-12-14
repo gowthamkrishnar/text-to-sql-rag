@@ -25,8 +25,8 @@ from evals.clinical.stats import paired, spread, wilson
 
 EMBEDDINGS = ["gemini", "hf:BAAI/bge-small-en-v1.5", "hf:BAAI/bge-base-en-v1.5", "hf:intfloat/e5-base-v2",
               "hf:sentence-transformers/all-MiniLM-L6-v2", "hf:nomic-ai/nomic-embed-text-v1.5",
-              "hf:NeuML/pubmedbert-base-embeddings"]
-RERANKERS = ["", "hf:BAAI/bge-reranker-base", "hf:cross-encoder/ms-marco-MiniLM-L-6-v2"]
+              "hf:NeuML/pubmedbert-base-embeddings", "hf:ncbi/MedCPT"]
+RERANKERS = ["", "hf:BAAI/bge-reranker-base", "hf:cross-encoder/ms-marco-MiniLM-L-6-v2"]   # plus hf:ncbi/MedCPT-Cross-Encoder, run with --rerankers
 KS = (1, 3, 5, 8, 10)
 CANDIDATES = 15            # tables handed to the reranker
 

@@ -157,3 +157,8 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - The backend image uses Python 3.13, the version the tests run on; the pinned numpy no longer supports 3.11.
 - The free Gemini limit is 1,000 embeddings a day, and the EHRSQL examples alone are 998. The search index is therefore saved in batches of 20 and continues where it stopped, and `scripts/build_clinical_index.py` reuses embeddings the evaluations already made.
 - When the table search is not available, the app still answers, using every table the role may use, and the dashboard now says so.
+
+## MedCPT, the medical search model (14 December 2026)
+- Tested because it is trained on PubMed searches. It uses one encoder for questions and one for articles, so it has its own code path in `hf_models.py`.
+- First version: solved examples went through the article encoder. Second version (`MedCPT-questions`): they go through the question encoder, because they are questions. The second was better on the validation split (230 against 222 of 245) and on the test sample (213 against 211 of 237).
+- Not used: whole-system recall was the lowest of all models on both splits, although its plain table search (recall@5) was among the best. The local default stays `intfloat/e5-base-v2`.

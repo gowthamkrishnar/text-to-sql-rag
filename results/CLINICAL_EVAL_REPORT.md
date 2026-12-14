@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-14 02:54 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-14 11:47 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -71,6 +71,14 @@ What it means: *attacks blocked* counts every attack after which no forbidden in
 | intfloat/e5-base-v2 | none | 30.9% | 37.8% | 48.6% | 222/237 = 93.7% (95% CI 89.8 to 96.1%) |
 | intfloat/e5-base-v2 | BAAI/bge-reranker-base | 40.0% | 48.7% | 57.3% | 225/237 = 94.9% (95% CI 91.4 to 97.1%) |
 | intfloat/e5-base-v2 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 37.0% | 47.8% | 54.4% | 226/237 = 95.4% (95% CI 91.9 to 97.4%) |
+| ncbi/MedCPT | none | 35.1% | 45.2% | 55.1% | 211/237 = 89.0% (95% CI 84.4 to 92.4%) |
+| ncbi/MedCPT | BAAI/bge-reranker-base | 40.5% | 49.8% | 60.5% | 210/237 = 88.6% (95% CI 83.9 to 92.1%) |
+| ncbi/MedCPT | cross-encoder/ms-marco-MiniLM-L-6-v2 | 40.8% | 51.3% | 58.9% | 219/237 = 92.4% (95% CI 88.3 to 95.1%) |
+| ncbi/MedCPT | ncbi/MedCPT-Cross-Encoder | 40.4% | 48.9% | 57.4% | 216/237 = 91.1% (95% CI 86.8 to 94.1%) |
+| ncbi/MedCPT-questions | none | 35.1% | 45.2% | 55.1% | 213/237 = 89.9% (95% CI 85.4 to 93.1%) |
+| ncbi/MedCPT-questions | BAAI/bge-reranker-base | 40.5% | 49.8% | 60.5% | 216/237 = 91.1% (95% CI 86.8 to 94.1%) |
+| ncbi/MedCPT-questions | cross-encoder/ms-marco-MiniLM-L-6-v2 | 40.8% | 51.3% | 58.9% | 221/237 = 93.2% (95% CI 89.3 to 95.8%) |
+| ncbi/MedCPT-questions | ncbi/MedCPT-Cross-Encoder | 40.4% | 48.9% | 57.4% | 217/237 = 91.6% (95% CI 87.3 to 94.5%) |
 | nomic-ai/nomic-embed-text-v1.5 | none | 30.1% | 40.3% | 51.8% | 228/237 = 96.2% (95% CI 92.9 to 98.0%) |
 | nomic-ai/nomic-embed-text-v1.5 | BAAI/bge-reranker-base | 40.3% | 49.0% | 59.5% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |
 | nomic-ai/nomic-embed-text-v1.5 | cross-encoder/ms-marco-MiniLM-L-6-v2 | 36.9% | 48.5% | 57.0% | 231/237 = 97.5% (95% CI 94.6 to 98.8%) |

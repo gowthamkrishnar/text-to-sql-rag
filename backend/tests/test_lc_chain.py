@@ -130,3 +130,29 @@ def test_structured_answer_is_validated_by_the_old_guardrail():
     assert isinstance(ans, SQLAnswer) and ans.sql == "SELECT cgpa FROM students;"
     with pytest.raises(SQLValidationError):
         generate_sql(models.structured_llm(SQLAnswer, llm=FakeStructured("DROP TABLE students")), "q", "s", "e")
+
+
+def test_index_build_continues_after_a_rate_limit():
+    """The batches saved before the embedding service refused are kept, and only the missing texts are embedded later."""
+    class Limited(DeterministicFakeEmbedding):
+        left: int = 45
+        seen: list = []
+
+        def embed_documents(self, texts):
+            if len(texts) > self.left:
+                raise RuntimeError("429 daily limit")
+            self.left -= len(texts)
+            self.seen.extend(texts)
+            return super().embed_documents(texts)
+
+    emb = Limited(size=8)
+    examples = [{"id": f"x{i}", "question": f"question {i}", "sql": "SELECT cgpa FROM students"} for i in range(60)]
+    client = chromadb.EphemeralClient(settings=ChromaSettings(anonymized_telemetry=False))
+    r = LangChainRetriever(emb, SCHEMA, "resume_test", client=client, examples=examples)
+    with pytest.raises(RuntimeError):
+        r.ensure_built()
+    assert 0 < r.example_store._collection.count() < 60
+    emb.left = 1000
+    r.ensure_built()
+    assert r.example_store._collection.count() == 60
+    assert len(emb.seen) == len(set(emb.seen)) == 60 + len(SCHEMA)

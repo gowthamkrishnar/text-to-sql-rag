@@ -200,6 +200,9 @@ def test_retrieval_outage_falls_back_after_the_retries(db, tmp_path):
     assert deps.retriever.calls == 3
     assert s["decision"] == "allowed" and "retrieval fallback" in s["retrieval_note"]
     assert "employees" not in s["tables"]                     # the fallback still uses only the role's tables
+    from app.lc.graph import public_result
+    shown = public_result(s)
+    assert shown["retrieval_fallback"] is True and "embeddings down" not in str(shown)   # said openly, without internals
 
 
 def test_security_refusal_is_still_never_retried(db, tmp_path):

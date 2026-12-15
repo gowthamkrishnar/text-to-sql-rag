@@ -70,7 +70,7 @@ def get_chat_models(provider: Optional[str] = None, temperature: Optional[float]
     from langchain_ollama import ChatOllama
 
     return [ChatOllama(model=model, temperature=temp, base_url=settings.OLLAMA_BASE_URL,
-                       num_ctx=settings.OLLAMA_NUM_CTX)]
+                       num_ctx=settings.OLLAMA_NUM_CTX, num_predict=settings.OLLAMA_MAX_ANSWER)]
 
 
 def get_llm(provider: Optional[str] = None, temperature: Optional[float] = None):

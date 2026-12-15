@@ -199,3 +199,4 @@ Choices made without asking, and why. The safer or simpler option was taken when
 
 ## Context size of local models (15 December 2026)
 - Ollama ran the local model with room for 4,096 tokens (prompt and answer together). In the finished Gemini EHRSQL run, 24 of the 297 questions answered with one call used more than that, so a local model could have lost part of the prompt. It now gets 8,192. The partial Llama 3.2 run was made before this change and is not used.
+- Answers of local models stop at 1,500 tokens. Llama 3.1 8B got stuck in an endless answer at its 14th call. The longest saved Gemini answer has 1,142 tokens. A cut-off answer cannot be read and goes to the repair step.

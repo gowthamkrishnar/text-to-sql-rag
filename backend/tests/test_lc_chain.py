@@ -161,4 +161,6 @@ def test_index_build_continues_after_a_rate_limit():
 def test_local_models_get_room_for_long_prompts():
     from app.lc.models import get_chat_models
 
-    assert get_chat_models("ollama:any-model")[0].num_ctx >= 8192
+    llm = get_chat_models("ollama:any-model")[0]
+    assert llm.num_ctx >= 8192
+    assert 1000 <= llm.num_predict <= 2000      # an endless answer must stop

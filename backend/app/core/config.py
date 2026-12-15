@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.1:8b"
     OLLAMA_NUM_CTX: int = 8192               # room for prompt + answer. Ollama used 4096 here, too small for our longest prompts
+    OLLAMA_MAX_ANSWER: int = 1500            # tokens; a small model sometimes repeats itself without end
     OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
     LLM_TEMPERATURE: float = 0.0
     # Separate Chroma folder for the LangChain collections, so the old index is never touched

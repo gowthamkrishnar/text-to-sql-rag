@@ -9,8 +9,9 @@
 #                                                 The laptop stays awake until the script ends; keep the lid open.
 #   bash scripts/run_clinical_evals.sh postgres   repeat the Synthea tests on PostgreSQL (docker compose up -d postgres first)
 cd "$(dirname "$0")/.." || exit 1
+export PYTHONUNBUFFERED=1
 PY="backend/venv/bin/python -m evals.clinical"
-run() { echo; echo "== $*"; $PY."$@" 2>&1 | grep -v "Warning\|Loading weights\|Hub"; }
+run() { echo; echo "== $*"; $PY."$@" 2>&1 | grep --line-buffered -v "Warning\|Loading weights\|Hub"; }
 DB="${DB:-postgres}"
 export POSTGRES_SERVER="${POSTGRES_HOST:-localhost}"   # .env holds the name used inside Docker
 case "$1" in

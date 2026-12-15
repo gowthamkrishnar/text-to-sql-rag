@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     LC_EXAMPLE_TOP_K: int = 4
     LC_MAX_TABLES: int = 6
     LC_MAX_REPAIRS: int = 2                  # repair_sql retries in the graph (security failures are never retried)
+    LC_MAX_REPAIRS_LOCAL: int = 4            # same for local (Ollama) models: small models break SQL more often
     LC_ANSWER_WITH_LLM: bool = False         # False = template summary (no extra model call, no data sent for it)
     # LangGraph RetryPolicy for TEMPORARY failures of a model/embedding call (rate limit, 5xx, timeout, connection).
     # Separate from LC_MAX_REPAIRS: a retry repeats the same call; a repair asks the model to fix broken SQL.

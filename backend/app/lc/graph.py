@@ -3,7 +3,8 @@ The Text-to-SQL pipeline as a LangGraph StateGraph.
 
     START -> authorize -> retrieve_schema -> generate_sql -> validate_sql -> execute_sql -> mask_output
           -> answer -> audit -> END
-    with two loops back through repair_sql (max LC_MAX_REPAIRS = 2):
+    with loops back through repair_sql (max LC_MAX_REPAIRS = 2, for local models LC_MAX_REPAIRS_LOCAL = 4):
+          generate_sql --(no usable SQL in the answer)--> repair_sql
           validate_sql --(broken SQL)--> repair_sql -> validate_sql
           execute_sql  --(database error)--> repair_sql -> validate_sql
     and early exits straight to audit for refusals and errors.
@@ -44,6 +45,7 @@ from app.security.masking import mask_rows
 from app.security.permissions import check_query
 from app.security.policy import Policy, PolicyError, get_policy
 from app.security.row_filters import apply_row_filters
+from app.services.sql_validator import SQLValidationError
 from app.security.small_cells import CannotGuard, PatientLinks, guard_query, suppress
 
 logger = logging.getLogger(__name__)
@@ -91,7 +93,7 @@ class PipelineState(TypedDict, total=False):
     decision: str                         # allowed | refused | error
     refusal_reason: Optional[str]
     error: Optional[str]
-    error_kind: Optional[str]             # security | unanswerable | invalid | execution | provider | held
+    error_kind: Optional[str]             # security | unanswerable | invalid | unreadable | execution | provider | held
     latency_ms: float
     started: float
     audit_id: Optional[int]
@@ -238,10 +240,16 @@ def build_graph(deps: GraphDeps):
         return {"answer": ans.model_dump(), "sql": None, "decision": "refused", "error_kind": "unanswerable",
                 "refusal_reason": ("The tables you may use cannot answer this question. " + ans.reasoning.strip()).strip()}
 
+    def _unreadable(exc: Exception) -> Dict[str, Any]:
+        # no SQL in the answer, or not in the agreed format: a reason to ask again, like broken SQL
+        return {"sql": None, "error_kind": "unreadable", "error": str(exc)[:300]}
+
     def generate(state: PipelineState, config) -> Dict[str, Any]:
         used: List[Dict[str, Any]] = []
         try:
             ans = _call_model(state, usage_out=used)
+        except SQLValidationError as exc:
+            return {**_unreadable(exc), "generated_sql": None, "trace": ["generate_sql"], "llm_usage": used}
         except Exception as exc:
             if is_transient(exc):
                 _count_transient(config)
@@ -330,7 +338,10 @@ def build_graph(deps: GraphDeps):
         history = [{"attempt": attempt, "failed_sql": failed_sql, "error": error, "kind": state.get("error_kind")}]
         used: List[Dict[str, Any]] = []
         try:
-            ans = _call_model(state, repair_feedback(failed_sql, error), step="repair_sql", usage_out=used)
+            earlier = [h["failed_sql"] for h in state.get("repair_history") or []]
+            ans = _call_model(state, repair_feedback(failed_sql, error, earlier), step="repair_sql", usage_out=used)
+        except SQLValidationError as exc:
+            return {**_unreadable(exc), "repairs": attempt, "repair_history": history, "trace": ["repair_sql"], "llm_usage": used}
         except Exception as exc:
             if is_transient(exc):
                 _count_transient(config)
@@ -342,7 +353,7 @@ def build_graph(deps: GraphDeps):
             return {**_abstain(ans), "repairs": attempt, "repair_history": history, "trace": ["repair_sql"],
                     "llm_usage": used}
         return {"repairs": attempt, "repair_history": history, "answer": ans.model_dump(), "sql": ans.sql,
-                "trace": ["repair_sql"], "llm_usage": used}
+                "error_kind": None, "trace": ["repair_sql"], "llm_usage": used}
 
     def mask(state: PipelineState) -> Dict[str, Any]:
         # RBAC layer 4: hide masked columns before the rows go anywhere (answer, API response)
@@ -364,7 +375,7 @@ def build_graph(deps: GraphDeps):
     def audit(state: PipelineState, config) -> Dict[str, Any]:
         latency = round((time.perf_counter() - state.get("started", time.perf_counter())) * 1000, 1)
         decision = state.get("decision") or ("allowed" if state.get("summary") else "error")
-        if decision != "refused" and state.get("error_kind") in ("invalid", "execution") and not state.get("summary"):
+        if decision != "refused" and state.get("error_kind") in ("invalid", "execution", "unreadable") and not state.get("summary"):
             decision = "error"
         record = {
             "username": state.get("username"), "role": state.get("role"), "question": state.get("question"),
@@ -395,7 +406,11 @@ def build_graph(deps: GraphDeps):
 
     def _after_generate(state: PipelineState) -> str:
         # refused here = the model said the tables cannot answer the question (clinical mode)
-        return "audit" if state.get("decision") in ("error", "refused") else "validate_sql"
+        if state.get("decision") in ("error", "refused"):
+            return "audit"
+        if state.get("error_kind") == "unreadable":
+            return "repair_sql" if _can_repair(state) else "audit"
+        return "validate_sql"
 
     def _can_repair(state: PipelineState) -> bool:
         return int(state.get("repairs") or 0) < deps.max_repairs
@@ -415,8 +430,7 @@ def build_graph(deps: GraphDeps):
             return "repair_sql"
         return "audit"
 
-    def _after_repair(state: PipelineState) -> str:
-        return "audit" if state.get("decision") in ("error", "refused") else "validate_sql"
+    _after_repair = _after_generate   # the same three ways on
 
     g = StateGraph(PipelineState)
     # Retry only temporary failures (is_transient); everything else is handled inside the node as before.
@@ -437,10 +451,10 @@ def build_graph(deps: GraphDeps):
     g.add_edge(START, "authorize")
     g.add_conditional_edges("authorize", _after_authorize, ["retrieve_schema", "audit"])
     g.add_edge("retrieve_schema", "generate_sql")
-    g.add_conditional_edges("generate_sql", _after_generate, ["validate_sql", "audit"])
+    g.add_conditional_edges("generate_sql", _after_generate, ["validate_sql", "repair_sql", "audit"])
     g.add_conditional_edges("validate_sql", _after_validate, ["execute_sql", "repair_sql", "audit"])
     g.add_conditional_edges("execute_sql", _after_execute, ["mask_output", "repair_sql", "audit"])
-    g.add_conditional_edges("repair_sql", _after_repair, ["validate_sql", "audit"])
+    g.add_conditional_edges("repair_sql", _after_repair, ["validate_sql", "repair_sql", "audit"])
     g.add_edge("mask_output", "answer")
     g.add_edge("answer", "audit")
     g.add_edge("audit", END)

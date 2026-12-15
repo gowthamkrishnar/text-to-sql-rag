@@ -33,7 +33,7 @@ SYNTHEA_DB = CLINICAL_DATA / "synthea.sqlite"
 WORK = CLINICAL_DATA / "eval_work"
 # One exact model version, no fallback: `gemini-flash-lite-latest` (the app default) pointed to this one on 2026-12-14
 GEMINI = "gemini:gemini-3.5-flash-lite"
-MODELS = {"gemini": GEMINI, "llama": "ollama:llama3.2", "qwen": "ollama:qwen2.5-coder:7b"}
+MODELS = {"gemini": GEMINI, "llama": "ollama:llama3.1:8b", "qwen": "ollama:qwen2.5-coder:7b"}
 SEED = 2026
 
 

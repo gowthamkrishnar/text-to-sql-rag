@@ -33,6 +33,11 @@ def current_provider(provider: Optional[str] = None) -> str:
     return name
 
 
+def max_repairs(provider: Optional[str] = None) -> int:
+    """How often repair_sql may run. A local model gets more attempts: it makes more errors, and calls cost nothing."""
+    return settings.LC_MAX_REPAIRS_LOCAL if current_provider(provider).startswith("ollama") else settings.LC_MAX_REPAIRS
+
+
 def split_provider(provider: Optional[str] = None) -> Tuple[str, str]:
     """('ollama', 'qwen2.5-coder:7b'). Without a model in the name, the configured default model is used."""
     kind, _, model = current_provider(provider).partition(":")

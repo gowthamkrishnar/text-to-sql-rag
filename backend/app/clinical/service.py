@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional, Tuple
 from app.clinical.datasets import get_dataset, load_examples, load_schema
 from app.core.config import settings
 from app.lc.graph import GraphDeps, build_graph
-from app.lc.models import ProviderUnavailable, current_provider, get_embeddings
+from app.lc.models import ProviderUnavailable, current_provider, get_embeddings, max_repairs
 from app.security.policy import get_clinical_policy
 
 logger = logging.getLogger(__name__)
@@ -114,7 +114,7 @@ def make_clinical_deps(dataset: str, provider: Optional[str] = None, audit: bool
                                                                              settings.CLINICAL_RERANKER),
         audit=get_audit_log() if audit else None,
         get_policy=lambda role: get_clinical_policy(dataset, role),
-        max_repairs=settings.LC_MAX_REPAIRS, write_dialect=write_dialect,
+        max_repairs=max_repairs(name), write_dialect=write_dialect,
         table_k=settings.CLINICAL_TABLE_TOP_K, example_k=settings.CLINICAL_EXAMPLE_TOP_K,
         max_tables=settings.CLINICAL_MAX_TABLES, tables_from_examples=settings.CLINICAL_TABLES_FROM_EXAMPLES, answer_with_llm=False,
         retry_attempts=settings.LC_TRANSIENT_ATTEMPTS, retry_backoff_s=settings.LC_TRANSIENT_BACKOFF_S,

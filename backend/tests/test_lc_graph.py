@@ -170,3 +170,31 @@ def test_provider_failure_is_an_audited_error(db, tmp_path):
     s = run_question(graph, "q", "alice", "admin")
     assert s["decision"] == "error" and s["error_kind"] == "provider"
     assert deps.audit.recent()[0]["decision"] == "error"
+
+
+def test_local_models_get_more_repairs():
+    from app.lc.models import max_repairs
+
+    assert max_repairs("gemini") == 2 and max_repairs("ollama:qwen2.5-coder:7b") == 4
+
+
+def test_later_repairs_list_what_already_failed(db, tmp_path):
+    llm = ScriptedLLM("SELECT a FROM students", "SELECT b FROM students", "SELECT c FROM students", "SELECT cgpa FROM students")
+    graph, _, _ = make(db, llm, tmp_path, max_repairs=4)
+    s = run_question(graph, "q", "alice", "admin")
+    assert s["decision"] == "allowed" and s["repairs"] == 3
+    assert "These also failed" not in llm.calls[2]
+    assert "These also failed" in llm.calls[3] and "SELECT a" in llm.calls[3] and "SELECT b" in llm.calls[3]
+
+
+def test_an_answer_without_sql_is_asked_again(db, tmp_path):
+    llm = ScriptedLLM("", "SELECT cgpa FROM students")
+    graph, _, _ = make(db, llm, tmp_path)
+    s = run_question(graph, "q", "alice", "admin")
+    assert s["decision"] == "allowed" and s["repairs"] == 1 and "could not be used" in llm.calls[1]
+
+
+def test_answers_without_sql_end_as_an_error(db, tmp_path):
+    graph, _, _ = make(db, ScriptedLLM(""), tmp_path)
+    s = run_question(graph, "q", "alice", "admin")
+    assert s["decision"] == "error" and s["repairs"] == 2

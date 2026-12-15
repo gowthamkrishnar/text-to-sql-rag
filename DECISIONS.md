@@ -189,3 +189,9 @@ Choices made without asking, and why. The safer or simpler option was taken when
 
 ## Breaks for the local models (15 December 2026)
 - `run_clinical_evals.sh local` rests 2 minutes after every 20 new answers, because the laptop got hot. Llama and Qwen get the same breaks. Prompts, answers and scoring are unchanged, and the break is not part of the measured answer time. The first answers of Llama were made before this change, without breaks.
+
+## Local models: size and repairs (15 December 2026)
+- Compared models: Llama 3.1 8B and Qwen 2.5 Coder 7B. Llama 3.2, planned at first, has 3 billion parameters, so the comparison would have been about size. Llama 3 has no 7B version; 8B is the closest. Qwen Coder is trained for code and Llama is a general model, which remains a difference.
+- Local models may repair a failed query 4 times, Gemini 2 times (`LC_MAX_REPAIRS_LOCAL`, `LC_MAX_REPAIRS`). The report shows what the extra attempts changed. From the third repair on, the prompt lists the queries that already failed.
+- An answer without usable SQL is now asked again instead of ending as an error. No saved Gemini result is affected: none ended that way.
+- Repairs only help when a query fails. In the first 22 Llama 3.2 questions all 8 wrong answers ran without an error, so no number of repairs would have caught them. A security refusal is still never retried.

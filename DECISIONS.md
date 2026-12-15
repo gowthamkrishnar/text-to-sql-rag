@@ -186,3 +186,6 @@ Choices made without asking, and why. The safer or simpler option was taken when
 
 ## EHRSQL finished (15 December 2026)
 - Both Gemini runs now cover all 300 questions, so their percentages can be compared directly.
+
+## Breaks for the local models (15 December 2026)
+- `run_clinical_evals.sh local` rests 2 minutes after every 20 new answers, because the laptop got hot. Llama and Qwen get the same breaks. Prompts, answers and scoring are unchanged, and the break is not part of the measured answer time. The first answers of Llama were made before this change, without breaks.

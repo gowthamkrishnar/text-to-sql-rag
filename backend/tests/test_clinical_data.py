@@ -140,3 +140,22 @@ def test_medcpt_uses_the_right_encoder(monkeypatch):
     assert calls == [("ncbi/MedCPT-Query-Encoder", ["q"]),
                      ("ncbi/MedCPT-Article-Encoder", [["Table: patients", "Description: people"]]),
                      ("ncbi/MedCPT-Query-Encoder", ["How many patients?"])]
+
+
+def test_breaks_for_local_models(monkeypatch):
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from evals.clinical import common
+
+    waits = []
+    monkeypatch.setattr(common.time, "sleep", waits.append)
+    monkeypatch.setenv("EVAL_REST_EVERY", "3")
+    monkeypatch.setenv("EVAL_REST_SECONDS", "60")
+    rest = common.Rest()
+    for _ in range(7):
+        rest.after_answer()
+    assert waits == [60, 60]
+    monkeypatch.delenv("EVAL_REST_EVERY")
+    common.Rest().after_answer()
+    assert waits == [60, 60]

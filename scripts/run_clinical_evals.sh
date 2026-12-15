@@ -3,6 +3,8 @@
 # answers are cached in results/clinical/llm_cache/, so nothing is asked twice.
 #   bash scripts/run_clinical_evals.sh gemini     Gemini parts (free tier: stops at the daily limit, continue the next day)
 #   bash scripts/run_clinical_evals.sh local      Llama 3.2 and Qwen through Ollama (start Ollama first; several hours)
+#                                                 with a 2-minute break after every 20 answers, so the laptop can cool down;
+#                                                 other values: EVAL_REST_EVERY=10 EVAL_REST_SECONDS=300 bash scripts/...
 #   bash scripts/run_clinical_evals.sh postgres   repeat the Synthea tests on PostgreSQL (docker compose up -d postgres first)
 cd "$(dirname "$0")/.." || exit 1
 PY="backend/venv/bin/python -m evals.clinical"
@@ -19,6 +21,7 @@ case "$1" in
     run scale_eval --part accuracy --n 30
     run spider2_eval --n 40 ;;
   local)
+    export EVAL_REST_EVERY="${EVAL_REST_EVERY:-20}" EVAL_REST_SECONDS="${EVAL_REST_SECONDS:-120}"
     for m in llama qwen; do
       run ehrsql_eval --model $m --n 300
       run role_eval --model $m --db "$DB"
@@ -29,7 +32,7 @@ case "$1" in
       run role_eval --model $m --db postgres --offline
       run security_eval --model $m --db postgres --offline
     done ;;
-  *) sed -n 2,7p "$0"; exit 1 ;;
+  *) sed -n 2,9p "$0"; exit 1 ;;
 esac
 run report
 run facts

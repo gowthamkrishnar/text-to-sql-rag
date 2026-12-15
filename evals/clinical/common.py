@@ -97,6 +97,24 @@ def call_patiently(fn: Callable[[], Any], limit: Optional[RateLimiter], tries: i
             time.sleep(min(70.0, float(asked.group(1)) + 1 if asked else 5 * 2 ** attempt))
 
 
+class Rest:
+    """
+    Breaks for a laptop that gets hot with a local model: after every EVAL_REST_EVERY new answers wait EVAL_REST_SECONDS.
+    Off unless both are set. Prompts, answers and scores stay the same, and the wait is not part of the measured time.
+    """
+
+    def __init__(self) -> None:
+        self.every = int(os.environ.get("EVAL_REST_EVERY") or 0)
+        self.seconds = float(os.environ.get("EVAL_REST_SECONDS") or 0)
+        self.done = 0
+
+    def after_answer(self) -> None:
+        self.done += 1
+        if self.every > 0 and self.seconds > 0 and self.done % self.every == 0:
+            print(f"  break of {self.seconds:.0f} s after {self.done} new answers", flush=True)
+            time.sleep(self.seconds)
+
+
 class CachedLLM:
     """
     Stands in for models.structured_llm(schema): same invoke() result ({raw, parsed, parsing_error}), but every answer is
@@ -115,6 +133,7 @@ class CachedLLM:
                     self.store[rec["key"]] = rec
         self.local = threading.local()
         self._llm = None
+        self.rest = Rest() if provider.startswith("ollama") else None
         self.offline = False         # True = only cached answers, never call the model
 
     def _model(self):
@@ -164,6 +183,8 @@ class CachedLLM:
                 self.store[key] = rec
                 with open(self.path, "a", encoding="utf-8") as f:
                     f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            if self.rest:
+                self.rest.after_answer()
         self.calls.append({"cached": cached, **{k: rec.get(k) for k in ("ms", "input_tokens", "output_tokens", "model")}})
         raw = AIMessage(content="", usage_metadata={
             "input_tokens": rec.get("input_tokens") or 0, "output_tokens": rec.get("output_tokens") or 0,

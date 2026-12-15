@@ -13,7 +13,7 @@ wrong or malicious query cannot leak data (RBAC layers, sqlglot, masking, audit)
 ## 1. Model factory (Gemini or Ollama)
 
 **What it is.** One function that returns "the chat model" and one that returns "the embedding model". The
-environment variable `LLM_PROVIDER` decides whether that is Google Gemini (cloud) or Ollama (`llama3.2` running
+environment variable `LLM_PROVIDER` decides whether that is Google Gemini (cloud) or Ollama (`llama3.1:8b` running
 on your own machine).
 
 **Why.** The rest of the code never names a provider, so switching is a config change. Ollama matters for

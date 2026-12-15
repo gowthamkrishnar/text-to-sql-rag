@@ -3,7 +3,7 @@ Model factory: one place that decides which LLM and which embedding model the La
 
 Switch with the environment variable LLM_PROVIDER:
   * gemini -> Google Gemini in the cloud (ChatGoogleGenerativeAI + gemini-embedding-001)
-  * ollama -> a local model served by Ollama (ChatOllama llama3.2 + nomic-embed-text)
+  * ollama -> a local model served by Ollama (ChatOllama llama3.1:8b + nomic-embed-text)
 
 Why a factory: the rest of the code only asks for "the LLM" and "the embeddings", so changing provider is a
 config change, not a code change, and the evaluation can run the same graph on both providers.

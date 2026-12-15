@@ -82,7 +82,7 @@ services:
       - backend
 
   # Optional local model server. Start with:  COMPOSE_PROFILES=ollama docker compose up --build
-  # then once:  docker compose exec ollama ollama pull llama3.2 && docker compose exec ollama ollama pull nomic-embed-text
+  # then once:  docker compose exec ollama ollama pull llama3.1:8b && docker compose exec ollama ollama pull nomic-embed-text
   ollama:
     image: ollama/ollama:0.40.21
     container_name: text2sql-ollama

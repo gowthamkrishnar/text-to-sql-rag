@@ -88,7 +88,7 @@ Clinical mode is a student project on synthetic and de-identified data. It is no
 
 A second pipeline now runs next to the original one (which is unchanged, so the two can be compared):
 
-* **LangChain**: one model factory switches between **Gemini** (cloud) and **Ollama** (`llama3.2`, local, no data
+* **LangChain**: one model factory switches between **Gemini** (cloud) and **Ollama** (`llama3.1:8b`, local, no data
   leaves the machine) with `LLM_PROVIDER`; retrieval uses `langchain-chroma`; the prompt is a `ChatPromptTemplate`;
   the model returns a Pydantic `SQLAnswer` (`sql`, `tables_used`, `reasoning`) instead of free text.
 * **LangGraph**: the pipeline is a `StateGraph` (authorize → retrieve → generate → validate → execute → mask →
@@ -316,7 +316,7 @@ More detail on the retrieval layer is in [`backend/RAG.md`](backend/RAG.md).
 Everything is set in `.env` (see `.env.example`). Only `GEMINI_API_KEY` is required. For `POST /ask`, set the
 `DEMO_API_KEY_*` variables (a user with an empty key is disabled) and optionally `LLM_PROVIDER=ollama`
 (start Ollama with `COMPOSE_PROFILES=ollama docker compose up --build`, set `OLLAMA_BASE_URL=http://ollama:11434`,
-then `docker compose exec ollama ollama pull llama3.2` and `... ollama pull nomic-embed-text`). The RAG settings
+then `docker compose exec ollama ollama pull llama3.1:8b` and `... ollama pull nomic-embed-text`). The RAG settings
 (`RAG_SCHEMA_TOP_K`, `RAG_EXAMPLES_TOP_K`, …) are optional.
 
 ## Troubleshooting

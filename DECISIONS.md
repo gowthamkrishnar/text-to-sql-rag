@@ -196,3 +196,6 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - An answer without usable SQL is now asked again instead of ending as an error. No saved Gemini result is affected: none ended that way.
 - Repairs only help when a query fails. In the first 22 Llama 3.2 questions all 8 wrong answers ran without an error, so no number of repairs would have caught them. A security refusal is still never retried.
 - Vector search in ChromaDB is approximate. Three identical runs over the 300 EHRSQL questions gave different tables or examples for 5 to 9 questions. Saved results are therefore complete records of one run, but re-scoring them from cached answers can need a few new model calls. Not changed now, because it would make the finished runs not comparable with the local models.
+
+## Context size of local models (15 December 2026)
+- Ollama ran the local model with room for 4,096 tokens (prompt and answer together). In the finished Gemini EHRSQL run, 24 of the 297 questions answered with one call used more than that, so a local model could have lost part of the prompt. It now gets 8,192. The partial Llama 3.2 run was made before this change and is not used.

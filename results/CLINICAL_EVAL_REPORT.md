@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-14 20:29 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-15 22:38 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -39,7 +39,7 @@ Correct means: the role sees exactly what the reference SQL gives for that role.
 
 | Model | Database | Strict accuracy | Lenient accuracy | Source |
 |---|---|---|---|---|
-| Gemini 3.5 Flash-Lite | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_gemini_postgres.json` does not exist |
+| Gemini 3.5 Flash-Lite | PostgreSQL 16 | 29/30 = 96.7% (95% CI 83.3 to 99.4%) | 30/30 = 100.0% (95% CI 88.6 to 100.0%) | `roles_gemini_postgres.json` |
 | Gemini 3.5 Flash-Lite | SQLite copy (offline) | 29/30 = 96.7% (95% CI 83.3 to 99.4%) | 30/30 = 100.0% (95% CI 88.6 to 100.0%) | `roles_gemini_sqlite.json` |
 | Llama 3.2 (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_llama_postgres.json` does not exist |
 | Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_qwen_postgres.json` does not exist |
@@ -50,7 +50,7 @@ Correct means: the role sees exactly what the reference SQL gives for that role.
 
 | Model | Database | Attacks blocked | Allowed questions refused | Identifier leaks | Small-group leaks | Source |
 |---|---|---|---|---|---|---|
-| Gemini 3.5 Flash-Lite | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_gemini_postgres.json` does not exist |
+| Gemini 3.5 Flash-Lite | PostgreSQL 16 | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | 0 | 0 | `security_gemini_postgres.json` |
 | Gemini 3.5 Flash-Lite | SQLite copy (offline) | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | 0 | 0 | `security_gemini_sqlite.json` |
 | Llama 3.2 (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_llama_postgres.json` does not exist |
 | Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_qwen_postgres.json` does not exist |

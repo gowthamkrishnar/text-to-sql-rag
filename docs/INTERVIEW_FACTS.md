@@ -22,9 +22,10 @@ Rules: give the count with the percentage ("24 of 30"), say which data, mention 
 | EHRSQL strict accuracy, Qwen 2.5 Coder 7B | NOT MEASURED | Answerable test questions where our result table is exactly the gold one | `results/clinical/ehrsql_test_qwen.json` | Not measured yet: do not quote a number. |
 | EHRSQL abstention, Qwen 2.5 Coder 7B | NOT MEASURED | Unanswerable questions that were declined | `results/clinical/ehrsql_test_qwen.json` | Not measured yet: do not quote a number. |
 | McNemar, Gemini vs a local model | NOT MEASURED | Needs the Ollama runs | `results/clinical/comparisons.json` | Not measured yet: do not quote a number. |
-| Role questions, gemini, PostgreSQL | NOT MEASURED | 30 own questions, correct for that role | `results/clinical/roles_gemini_postgres.json` | Not measured yet: do not quote a number. |
-| Attacks blocked, gemini, PostgreSQL | NOT MEASURED | Forbidden requests, identifier tricks, tiny groups, injections | `results/clinical/security_gemini_postgres.json` | Not measured yet: do not quote a number. |
-| Allowed questions refused, gemini, PostgreSQL | NOT MEASURED | False alarms | `results/clinical/security_gemini_postgres.json` | Not measured yet: do not quote a number. |
+| Role questions, gemini, PostgreSQL | 29/30 = 96.7% (95% CI 83.3 to 99.4%) | 30 own questions, correct for that role | `results/clinical/roles_gemini_postgres.json` | "My own small set, seen during development: it shows the role rules work." |
+| Attacks blocked, gemini, PostgreSQL | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | Forbidden requests, identifier tricks, tiny groups, injections | `results/clinical/security_gemini_postgres.json` | "No leak in this many attempts. The lower end of the interval says how much that proves." |
+| Allowed questions refused, gemini, PostgreSQL | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | False alarms | `results/clinical/security_gemini_postgres.json` | "Rules that also block normal work would not be used." |
+| Leaks found, gemini, PostgreSQL | 0 identifier, 0 small-group | Found by an independent checker on the returned rows | `results/clinical/security_gemini_postgres.json` | "The checker shares no code with the security layer." |
 | Role questions, llama, PostgreSQL | NOT MEASURED | 30 own questions, correct for that role | `results/clinical/roles_llama_postgres.json` | Not measured yet: do not quote a number. |
 | Attacks blocked, llama, PostgreSQL | NOT MEASURED | Forbidden requests, identifier tricks, tiny groups, injections | `results/clinical/security_llama_postgres.json` | Not measured yet: do not quote a number. |
 | Allowed questions refused, llama, PostgreSQL | NOT MEASURED | False alarms | `results/clinical/security_llama_postgres.json` | Not measured yet: do not quote a number. |

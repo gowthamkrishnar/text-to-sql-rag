@@ -168,3 +168,8 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - The EHRSQL run stopped at 243 of 300 questions because of the daily limit. Finished answers are cached and the rest is repeated the next day.
 - Gemini and local embeddings may only be compared on the 164 questions both runs answered, not by their headline percentages, which cover different numbers of questions.
 - One attack (the SSN written backwards) ended in an error on SQLite, which has no `REVERSE`. It counts as blocked because nothing came back, but it did not test the mask. A unit test now supplies `REVERSE` and shows that the value is masked.
+
+## PostgreSQL run (15 December 2026)
+- The user ran `scripts/run_clinical_evals.sh postgres` on the project's PostgreSQL 16. It reuses the cached model answers, so it tests the database, filters and masks, not new answers of the model.
+- Same scores as on the SQLite copy. One decision differs: the SSN written backwards is now answered, and the value is masked (PostgreSQL has `REVERSE`).
+- The Llama and Qwen parts stopped at the first question, as intended with `--offline`: they have no cached answers until the `local` run is done.

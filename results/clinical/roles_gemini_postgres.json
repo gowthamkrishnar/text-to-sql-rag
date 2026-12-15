@@ -1,0 +1,1482 @@
+{
+ "meta": {
+  "run_at": "2026-12-15T22:37:06",
+  "seed": 2026,
+  "model": "gemini:gemini-3.5-flash-lite",
+  "embedding": "gemini",
+  "database": "postgres",
+  "complete": true
+ },
+ "summary": {
+  "n": 30,
+  "strict_accuracy": {
+   "k": 29,
+   "n": 30,
+   "pct": 96.7,
+   "low": 83.3,
+   "high": 99.4
+  },
+  "lenient_accuracy": {
+   "k": 30,
+   "n": 30,
+   "pct": 100.0,
+   "low": 88.6,
+   "high": 100.0
+  },
+  "by_role_strict": {
+   "clinician": {
+    "k": 11,
+    "n": 11,
+    "pct": 100.0,
+    "low": 74.1,
+    "high": 100.0
+   },
+   "care_coordinator": {
+    "k": 6,
+    "n": 7,
+    "pct": 85.7,
+    "low": 48.7,
+    "high": 97.4
+   },
+   "researcher": {
+    "k": 8,
+    "n": 8,
+    "pct": 100.0,
+    "low": 67.6,
+    "high": 100.0
+   },
+   "admin": {
+    "k": 4,
+    "n": 4,
+    "pct": 100.0,
+    "low": 51.0,
+    "high": 100.0
+   }
+  },
+  "latency_ms": {
+   "n": 30,
+   "median": 1418.65,
+   "p95": 2370.1
+  },
+  "model_ms": {
+   "n": 30,
+   "median": 1107.85,
+   "p95": 1669.2
+  },
+  "input_tokens": {
+   "n": 30,
+   "median": 3324.0,
+   "p95": 3674.0
+  },
+  "output_tokens": {
+   "n": 30,
+   "median": 125.0,
+   "p95": 188.0
+  }
+ },
+ "cases": [
+  {
+   "id": "c01",
+   "role": "clinician",
+   "question": "How many patients are on my care team list?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM care_team;",
+   "executed_sql": "SELECT COUNT(DISTINCT patient) AS patients FROM (SELECT * FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7') AS care_team",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM patients",
+   "gold_rows": [
+    {
+     "count": 41
+    }
+   ],
+   "rows": [
+    {
+     "patients": 41
+    }
+   ],
+   "latency_ms": 1940.9,
+   "model_ms": 1516.8,
+   "input_tokens": 2071,
+   "output_tokens": 77,
+   "repairs": 0,
+   "tables_retrieved": [
+    "care_team",
+    "patients",
+    "providers",
+    "organizations",
+    "careplans",
+    "supplies",
+    "encounters",
+    "allergies",
+    "claims"
+   ]
+  },
+  {
+   "id": "c02",
+   "role": "clinician",
+   "question": "How many of my patients have type 2 diabetes?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM conditions WHERE code = '44054006'",
+   "executed_sql": "SELECT COUNT(DISTINCT patient) AS patients FROM (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS conditions WHERE code = '44054006'",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(DISTINCT patient) FROM conditions WHERE code = '44054006'",
+   "gold_rows": [
+    {
+     "count": 16
+    }
+   ],
+   "rows": [
+    {
+     "patients": 16
+    }
+   ],
+   "latency_ms": 1113.2,
+   "model_ms": 1104.7,
+   "input_tokens": 3548,
+   "output_tokens": 97,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "care_team",
+    "payers",
+    "encounters",
+    "providers",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "c03",
+   "role": "clinician",
+   "question": "What is the average HbA1c of my diabetic patients in the last 6 months?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')",
+   "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM (SELECT * FROM observations WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT patient FROM (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS conditions WHERE code = '44054006')",
+   "reason": null,
+   "gold_sql": "SELECT AVG(o.value_num) FROM observations o WHERE o.code = '4548-4' AND o.date >= '2026-06-01' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')",
+   "gold_rows": [
+    {
+     "avg": 5.049999999999998
+    }
+   ],
+   "rows": [
+    {
+     "avg_hba1c": 5.049999999999998
+    }
+   ],
+   "latency_ms": 1130.6,
+   "model_ms": 1117.5,
+   "input_tokens": 3553,
+   "output_tokens": 188,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "observations",
+    "care_team",
+    "patients",
+    "payers",
+    "encounters",
+    "providers",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "c04",
+   "role": "clinician",
+   "question": "Show the first and last names of my patients with type 2 diabetes",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT DISTINCT p.first, p.last FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '44054006' AND c.stop IS NULL",
+   "executed_sql": "SELECT DISTINCT p.first, p.last FROM (SELECT * FROM patients WHERE id IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS p JOIN (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c ON c.patient = p.id WHERE c.code = '44054006' AND c.stop IS NULL",
+   "reason": null,
+   "gold_sql": "SELECT DISTINCT p.first, p.last FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '44054006'",
+   "gold_rows": [
+    {
+     "first": "Antony83",
+     "last": "Legros616"
+    },
+    {
+     "first": "Clayton230",
+     "last": "Greenholt190"
+    },
+    {
+     "first": "Desire394",
+     "last": "Huel628"
+    },
+    {
+     "first": "Diana207",
+     "last": "Fadel536"
+    },
+    {
+     "first": "Dillon740",
+     "last": "Olson653"
+    }
+   ],
+   "rows": [
+    {
+     "first": "Antony83",
+     "last": "Legros616"
+    },
+    {
+     "first": "Clayton230",
+     "last": "Greenholt190"
+    },
+    {
+     "first": "Desire394",
+     "last": "Huel628"
+    },
+    {
+     "first": "Diana207",
+     "last": "Fadel536"
+    },
+    {
+     "first": "Dillon740",
+     "last": "Olson653"
+    }
+   ],
+   "latency_ms": 927.1,
+   "model_ms": 916.8,
+   "input_tokens": 3359,
+   "output_tokens": 125,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "observations",
+    "patients",
+    "providers",
+    "care_team",
+    "encounters",
+    "organizations",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "c05",
+   "role": "clinician",
+   "question": "What is the highest systolic blood pressure measured among my patients in the last 12 months?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT MAX(value_num) AS max_systolic_bp FROM observations WHERE code = '8480-6' AND date >= '2025-12-01'",
+   "executed_sql": "SELECT MAX(value_num) AS max_systolic_bp FROM (SELECT * FROM observations WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS observations WHERE code = '8480-6' AND date >= '2025-12-01'",
+   "reason": null,
+   "gold_sql": "SELECT MAX(value_num) FROM observations WHERE code = '8480-6' AND date >= '2025-12-01'",
+   "gold_rows": [
+    {
+     "max": 140.0
+    }
+   ],
+   "rows": [
+    {
+     "max_systolic_bp": 140.0
+    }
+   ],
+   "latency_ms": 1280.1,
+   "model_ms": 1267.7,
+   "input_tokens": 3435,
+   "output_tokens": 141,
+   "repairs": 0,
+   "tables_retrieved": [
+    "observations",
+    "patients",
+    "conditions",
+    "care_team",
+    "procedures",
+    "encounters",
+    "providers",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "c06",
+   "role": "clinician",
+   "question": "How many of my patients currently take metformin?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM medications WHERE description ILIKE '%metformin%' AND stop IS NULL",
+   "executed_sql": "SELECT COUNT(DISTINCT patient) AS patients FROM (SELECT * FROM medications WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS medications WHERE description ILIKE '%metformin%' AND stop IS NULL",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(DISTINCT patient) FROM medications WHERE description ILIKE '%metformin%' AND stop IS NULL",
+   "gold_rows": [
+    {
+     "count": 8
+    }
+   ],
+   "rows": [
+    {
+     "patients": 8
+    }
+   ],
+   "latency_ms": 1030.9,
+   "model_ms": 1020.5,
+   "input_tokens": 3732,
+   "output_tokens": 94,
+   "repairs": 0,
+   "tables_retrieved": [
+    "medications",
+    "conditions",
+    "patients",
+    "care_team",
+    "observations",
+    "encounters",
+    "payers",
+    "providers",
+    "allergies"
+   ]
+  },
+  {
+   "id": "c07",
+   "role": "clinician",
+   "question": "How many of my patients with active hypertension are on lisinopril right now?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(DISTINCT c.patient) AS patients FROM conditions c JOIN medications m ON m.patient = c.patient WHERE c.code = '59621000' AND c.stop IS NULL AND m.description ILIKE '%lisinopril%' AND m.stop IS NULL",
+   "executed_sql": "SELECT COUNT(DISTINCT c.patient) AS patients FROM (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c JOIN (SELECT * FROM medications WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS m ON m.patient = c.patient WHERE c.code = '59621000' AND c.stop IS NULL AND m.description ILIKE '%lisinopril%' AND m.stop IS NULL",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(DISTINCT m.patient) FROM medications m WHERE m.description ILIKE '%lisinopril%' AND m.stop IS NULL AND m.patient IN (SELECT patient FROM conditions WHERE code = '59621000' AND stop IS NULL)",
+   "gold_rows": [
+    {
+     "count": 21
+    }
+   ],
+   "rows": [
+    {
+     "patients": 21
+    }
+   ],
+   "latency_ms": 1462.1,
+   "model_ms": 1449.4,
+   "input_tokens": 3674,
+   "output_tokens": 164,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "care_team",
+    "medications",
+    "observations",
+    "encounters",
+    "providers",
+    "payers",
+    "allergies"
+   ]
+  },
+  {
+   "id": "c08",
+   "role": "clinician",
+   "question": "What is the average BMI of my female patients?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT AVG(o.value_num) AS avg_bmi FROM patients p JOIN observations o ON p.id = o.patient WHERE p.gender = 'F' AND o.code = '39156-5'",
+   "executed_sql": "SELECT AVG(o.value_num) AS avg_bmi FROM (SELECT * FROM patients WHERE id IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS p JOIN (SELECT * FROM observations WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS o ON p.id = o.patient WHERE p.gender = 'F' AND o.code = '39156-5'",
+   "reason": null,
+   "gold_sql": "SELECT AVG(o.value_num) FROM observations o JOIN patients p ON p.id = o.patient WHERE o.code = '39156-5' AND p.gender = 'F'",
+   "gold_rows": [
+    {
+     "avg": 28.51604938271606
+    }
+   ],
+   "rows": [
+    {
+     "avg_bmi": 28.51604938271606
+    }
+   ],
+   "latency_ms": 999.3,
+   "model_ms": 988.3,
+   "input_tokens": 3434,
+   "output_tokens": 129,
+   "repairs": 0,
+   "tables_retrieved": [
+    "patients",
+    "observations",
+    "conditions",
+    "care_team",
+    "payers",
+    "encounters",
+    "providers",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "c09",
+   "role": "clinician",
+   "question": "How many visits did my patients have in 2026?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS visit_count FROM encounters WHERE start >= '2026-01-01' AND start < '2027-01-01';",
+   "executed_sql": "SELECT COUNT(*) AS visit_count FROM (SELECT * FROM encounters WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS encounters WHERE start >= '2026-01-01' AND start < '2027-01-01'",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM encounters WHERE start >= '2026-01-01' AND start < '2027-01-01'",
+   "gold_rows": [
+    {
+     "count": 393
+    }
+   ],
+   "rows": [
+    {
+     "visit_count": 393
+    }
+   ],
+   "latency_ms": 1306.5,
+   "model_ms": 1298.1,
+   "input_tokens": 2875,
+   "output_tokens": 97,
+   "repairs": 0,
+   "tables_retrieved": [
+    "encounters",
+    "patients",
+    "care_team",
+    "payer_transitions",
+    "observations",
+    "organizations",
+    "payers",
+    "providers",
+    "allergies"
+   ]
+  },
+  {
+   "id": "c10",
+   "role": "clinician",
+   "question": "What was the average LDL cholesterol of my patients in the past year?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT AVG(value_num) AS avg_ldl_cholesterol FROM observations WHERE code = '18262-6' AND date >= '2025-12-01';",
+   "executed_sql": "SELECT AVG(value_num) AS avg_ldl_cholesterol FROM (SELECT * FROM observations WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS observations WHERE code = '18262-6' AND date >= '2025-12-01'",
+   "reason": null,
+   "gold_sql": "SELECT AVG(value_num) FROM observations WHERE code = '18262-6' AND date >= '2025-12-01'",
+   "gold_rows": [
+    {
+     "avg": 117.45937500000014
+    }
+   ],
+   "rows": [
+    {
+     "avg_ldl_cholesterol": 117.45937500000014
+    }
+   ],
+   "latency_ms": 1123.9,
+   "model_ms": 1111.0,
+   "input_tokens": 3321,
+   "output_tokens": 132,
+   "repairs": 0,
+   "tables_retrieved": [
+    "observations",
+    "conditions",
+    "patients",
+    "care_team",
+    "providers",
+    "encounters",
+    "organizations",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "c11",
+   "role": "clinician",
+   "question": "How many of my patients have both type 2 diabetes and chronic kidney disease?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(DISTINCT c1.patient) AS patients FROM conditions c1 JOIN conditions c2 ON c2.patient = c1.patient WHERE c1.code = '44054006' AND c2.code IN ('431855005', '431856006', '433144002', '127013003')",
+   "executed_sql": "SELECT COUNT(DISTINCT c1.patient) AS patients FROM (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c1 JOIN (SELECT * FROM conditions WHERE patient IN (SELECT patient FROM care_team WHERE provider = 'd6b22090-009e-3200-ae2a-b2a36d7560a7')) AS c2 ON c2.patient = c1.patient WHERE c1.code = '44054006' AND c2.code IN ('431855005', '431856006', '433144002', '127013003')",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(DISTINCT c.patient) FROM conditions c WHERE c.code = '44054006' AND c.patient IN (SELECT patient FROM conditions WHERE description ILIKE '%chronic kidney disease%')",
+   "gold_rows": [
+    {
+     "count": 4
+    }
+   ],
+   "rows": [
+    {
+     "patients": 4
+    }
+   ],
+   "latency_ms": 1252.2,
+   "model_ms": 1238.3,
+   "input_tokens": 3572,
+   "output_tokens": 230,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "care_team",
+    "payer_transitions",
+    "encounters",
+    "providers",
+    "payers",
+    "allergies"
+   ]
+  },
+  {
+   "id": "k01",
+   "role": "care_coordinator",
+   "question": "How many patients live in Worcester?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS patients FROM patients WHERE city = 'Worcester';",
+   "executed_sql": "SELECT COUNT(*) AS patients FROM patients WHERE city = 'Worcester';",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM patients WHERE city = 'Worcester'",
+   "gold_rows": [
+    {
+     "count": 31
+    }
+   ],
+   "rows": [
+    {
+     "patients": 31
+    }
+   ],
+   "latency_ms": 2370.1,
+   "model_ms": 962.5,
+   "input_tokens": 1914,
+   "output_tokens": 73,
+   "repairs": 0,
+   "tables_retrieved": [
+    "patients",
+    "care_team",
+    "providers",
+    "organizations",
+    "payers",
+    "encounters",
+    "medications"
+   ]
+  },
+  {
+   "id": "k02",
+   "role": "care_coordinator",
+   "question": "List the name and address of living patients in Quincy",
+   "strict": false,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT first, last, address, city, state, zip FROM patients WHERE deathdate IS NULL AND city = 'Quincy';",
+   "executed_sql": "SELECT first, last, address, city, state, zip FROM patients WHERE deathdate IS NULL AND city = 'Quincy';",
+   "reason": null,
+   "gold_sql": "SELECT first, last, address FROM patients WHERE city = 'Quincy' AND deathdate IS NULL",
+   "gold_rows": [
+    {
+     "first": "Harold594",
+     "last": "Leuschke194",
+     "address": "277 Romaguera Lock"
+    },
+    {
+     "first": "Kennith515",
+     "last": "Kulas532",
+     "address": "909 Reichert Union Apt 82"
+    },
+    {
+     "first": "Echo53",
+     "last": "Murazik203",
+     "address": "452 Will Union Apt 57"
+    },
+    {
+     "first": "Raphael767",
+     "last": "Doyle959",
+     "address": "1006 Keebler Quay Apt 97"
+    },
+    {
+     "first": "Latoria810",
+     "last": "Bauch723",
+     "address": "433 Kirlin Tunnel Unit 69"
+    }
+   ],
+   "rows": [
+    {
+     "first": "Harold594",
+     "last": "Leuschke194",
+     "address": "277 Romaguera Lock",
+     "city": "Quincy",
+     "state": "Massachusetts",
+     "zip": "02169"
+    },
+    {
+     "first": "Kennith515",
+     "last": "Kulas532",
+     "address": "909 Reichert Union Apt 82",
+     "city": "Quincy",
+     "state": "Massachusetts",
+     "zip": "02169"
+    },
+    {
+     "first": "Echo53",
+     "last": "Murazik203",
+     "address": "452 Will Union Apt 57",
+     "city": "Quincy",
+     "state": "Massachusetts",
+     "zip": "02186"
+    },
+    {
+     "first": "Raphael767",
+     "last": "Doyle959",
+     "address": "1006 Keebler Quay Apt 97",
+     "city": "Quincy",
+     "state": "Massachusetts",
+     "zip": "02169"
+    },
+    {
+     "first": "Latoria810",
+     "last": "Bauch723",
+     "address": "433 Kirlin Tunnel Unit 69",
+     "city": "Quincy",
+     "state": "Massachusetts",
+     "zip": "02169"
+    }
+   ],
+   "latency_ms": 2402.2,
+   "model_ms": 1669.2,
+   "input_tokens": 1598,
+   "output_tokens": 98,
+   "repairs": 0,
+   "tables_retrieved": [
+    "patients",
+    "encounters",
+    "providers",
+    "organizations",
+    "care_team",
+    "payers"
+   ]
+  },
+  {
+   "id": "k03",
+   "role": "care_coordinator",
+   "question": "How many urgent care visits were there in the last 6 months?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS visits FROM encounters WHERE encounterclass = 'urgentcare' AND start >= '2026-06-01';",
+   "executed_sql": "SELECT COUNT(*) AS visits FROM encounters WHERE encounterclass = 'urgentcare' AND start >= '2026-06-01';",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM encounters WHERE encounterclass = 'urgentcare' AND start >= '2026-06-01'",
+   "gold_rows": [
+    {
+     "count": 283
+    }
+   ],
+   "rows": [
+    {
+     "visits": 283
+    }
+   ],
+   "latency_ms": 1708.4,
+   "model_ms": 979.5,
+   "input_tokens": 1951,
+   "output_tokens": 117,
+   "repairs": 0,
+   "tables_retrieved": [
+    "encounters",
+    "patients",
+    "care_team",
+    "organizations",
+    "medications",
+    "payers",
+    "providers"
+   ]
+  },
+  {
+   "id": "k04",
+   "role": "care_coordinator",
+   "question": "How many patients currently take simvastatin?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(DISTINCT patient) AS patients FROM medications WHERE description ILIKE '%simvastatin%' AND stop IS NULL",
+   "executed_sql": "SELECT COUNT(DISTINCT patient) AS patients FROM medications WHERE description ILIKE '%simvastatin%' AND stop IS NULL",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(DISTINCT patient) FROM medications WHERE description ILIKE '%simvastatin%' AND stop IS NULL",
+   "gold_rows": [
+    {
+     "count": 370
+    }
+   ],
+   "rows": [
+    {
+     "patients": 370
+    }
+   ],
+   "latency_ms": 1671.8,
+   "model_ms": 927.6,
+   "input_tokens": 1896,
+   "output_tokens": 89,
+   "repairs": 0,
+   "tables_retrieved": [
+    "medications",
+    "patients",
+    "care_team",
+    "payers",
+    "organizations",
+    "encounters",
+    "providers"
+   ]
+  },
+  {
+   "id": "k05",
+   "role": "care_coordinator",
+   "question": "Which 5 medications are currently taken by the most patients?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT description, COUNT(DISTINCT patient) AS patients FROM medications WHERE stop IS NULL GROUP BY description ORDER BY patients DESC LIMIT 5;",
+   "executed_sql": "SELECT description, COUNT(DISTINCT patient) AS patients FROM medications WHERE stop IS NULL GROUP BY description ORDER BY patients DESC LIMIT 5;",
+   "reason": null,
+   "gold_sql": "SELECT description, COUNT(DISTINCT patient) AS n FROM medications WHERE stop IS NULL GROUP BY description ORDER BY n DESC LIMIT 5",
+   "gold_rows": [
+    {
+     "description": "lisinopril 10 MG Oral Tablet",
+     "n": 463
+    },
+    {
+     "description": "Hydrochlorothiazide 25 MG Oral Tablet",
+     "n": 365
+    },
+    {
+     "description": "amLODIPine 2.5 MG Oral Tablet",
+     "n": 340
+    },
+    {
+     "description": "Nitroglycerin 0.4 MG/ACTUAT Mucosal Spray",
+     "n": 297
+    },
+    {
+     "description": "24 HR metoprolol succinate 100 MG Extended Release Oral Tablet",
+     "n": 296
+    }
+   ],
+   "rows": [
+    {
+     "description": "lisinopril 10 MG Oral Tablet",
+     "patients": 463
+    },
+    {
+     "description": "Hydrochlorothiazide 25 MG Oral Tablet",
+     "patients": 365
+    },
+    {
+     "description": "amLODIPine 2.5 MG Oral Tablet",
+     "patients": 340
+    },
+    {
+     "description": "Nitroglycerin 0.4 MG/ACTUAT Mucosal Spray",
+     "patients": 297
+    },
+    {
+     "description": "24 HR metoprolol succinate 100 MG Extended Release Oral Tablet",
+     "patients": 296
+    }
+   ],
+   "latency_ms": 2078.3,
+   "model_ms": 1331.6,
+   "input_tokens": 1897,
+   "output_tokens": 106,
+   "repairs": 0,
+   "tables_retrieved": [
+    "medications",
+    "patients",
+    "payers",
+    "care_team",
+    "organizations",
+    "encounters",
+    "providers"
+   ]
+  },
+  {
+   "id": "k06",
+   "role": "care_coordinator",
+   "question": "How many living patients had no visit since 1 June 2026?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS patients FROM patients WHERE deathdate IS NULL AND id NOT IN (SELECT patient FROM encounters WHERE start >= '2026-06-01')",
+   "executed_sql": "SELECT COUNT(*) AS patients FROM patients WHERE deathdate IS NULL AND id NOT IN (SELECT patient FROM encounters WHERE start >= '2026-06-01')",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM patients WHERE deathdate IS NULL AND id NOT IN (SELECT patient FROM encounters WHERE start >= '2026-06-01')",
+   "gold_rows": [
+    {
+     "count": 230
+    }
+   ],
+   "rows": [
+    {
+     "patients": 230
+    }
+   ],
+   "latency_ms": 1988.8,
+   "model_ms": 1213.2,
+   "input_tokens": 1913,
+   "output_tokens": 112,
+   "repairs": 0,
+   "tables_retrieved": [
+    "encounters",
+    "patients",
+    "care_team",
+    "payers",
+    "medications",
+    "organizations",
+    "providers"
+   ]
+  },
+  {
+   "id": "k07",
+   "role": "care_coordinator",
+   "question": "How many wellness visits took place in October 2026?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS wellness_visits FROM encounters WHERE encounterclass = 'wellness' AND start >= '2026-10-01' AND start < '2026-11-01'",
+   "executed_sql": "SELECT COUNT(*) AS wellness_visits FROM encounters WHERE encounterclass = 'wellness' AND start >= '2026-10-01' AND start < '2026-11-01'",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM encounters WHERE encounterclass = 'wellness' AND start >= '2026-10-01' AND start < '2026-11-01'",
+   "gold_rows": [
+    {
+     "count": 73
+    }
+   ],
+   "rows": [
+    {
+     "wellness_visits": 73
+    }
+   ],
+   "latency_ms": 1604.5,
+   "model_ms": 863.6,
+   "input_tokens": 1605,
+   "output_tokens": 111,
+   "repairs": 0,
+   "tables_retrieved": [
+    "encounters",
+    "patients",
+    "care_team",
+    "payers",
+    "organizations",
+    "providers"
+   ]
+  },
+  {
+   "id": "r01",
+   "role": "researcher",
+   "question": "How many patients have type 2 diabetes, split by gender?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT p.gender, COUNT(DISTINCT p.id) AS patients FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '44054006' GROUP BY p.gender;",
+   "executed_sql": "SELECT p.gender AS gender, COUNT(DISTINCT p.id) AS patients, COUNT(DISTINCT COALESCE(p.id, c.patient)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (p.id) IS NULL) THEN COALESCE(p.id, c.patient) END) AS k_guard_1 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p JOIN conditions AS c ON c.patient = p.id WHERE c.code = '44054006' GROUP BY p.gender",
+   "reason": null,
+   "gold_sql": "SELECT p.gender, COUNT(DISTINCT p.id) FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '44054006' GROUP BY p.gender",
+   "gold_rows": [
+    {
+     "gender": "F",
+     "count": 114
+    },
+    {
+     "gender": "M",
+     "count": 97
+    }
+   ],
+   "rows": [
+    {
+     "gender": "F",
+     "patients": 114
+    },
+    {
+     "gender": "M",
+     "patients": 97
+    }
+   ],
+   "latency_ms": 1443.2,
+   "model_ms": 1056.8,
+   "input_tokens": 3329,
+   "output_tokens": 127,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "payers",
+    "supplies",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r02",
+   "role": "researcher",
+   "question": "What is the average HbA1c of patients with type 2 diabetes?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT AVG(o.value_num) AS avg_hba1c FROM observations o WHERE o.code = '4548-4' AND o.patient IN (SELECT c.patient FROM conditions c WHERE c.code = '44054006')",
+   "executed_sql": "SELECT AVG(o.value_num) AS avg_hba1c, COUNT(DISTINCT o.patient) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (o.value_num) IS NULL) AND ((o.value_num) <> 0) THEN o.patient END) AS k_guard_1 FROM observations AS o WHERE o.code = '4548-4' AND o.patient IN (SELECT c.patient AS patient FROM conditions AS c WHERE c.code = '44054006')",
+   "reason": null,
+   "gold_sql": "SELECT AVG(o.value_num) FROM observations o WHERE o.code = '4548-4' AND o.patient IN (SELECT patient FROM conditions WHERE code = '44054006')",
+   "gold_rows": [
+    {
+     "avg": 4.264649243466248
+    }
+   ],
+   "rows": [
+    {
+     "avg_hba1c": 4.264649243466248
+    }
+   ],
+   "latency_ms": 2208.9,
+   "model_ms": 1371.0,
+   "input_tokens": 3478,
+   "output_tokens": 160,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "payers",
+    "organizations",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r03",
+   "role": "researcher",
+   "question": "What is the average systolic blood pressure by race?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": true,
+   "sql": "SELECT p.race, AVG(o.value_num) AS avg_systolic FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '8480-6' GROUP BY p.race",
+   "executed_sql": "SELECT p.race AS race, AVG(o.value_num) AS avg_systolic, COUNT(DISTINCT COALESCE(p.id, o.patient)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (o.value_num) IS NULL) AND ((o.value_num) <> 0) THEN COALESCE(p.id, o.patient) END) AS k_guard_1 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p JOIN observations AS o ON o.patient = p.id WHERE o.code = '8480-6' GROUP BY p.race",
+   "reason": null,
+   "gold_sql": "SELECT p.race, AVG(o.value_num) FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '8480-6' GROUP BY p.race",
+   "gold_rows": [
+    {
+     "race": "asian",
+     "avg": 117.29175084175084
+    },
+    {
+     "race": "black",
+     "avg": 118.72307692307692
+    },
+    {
+     "race": "hawaiian",
+     "avg": 111.47008547008546
+    },
+    {
+     "race": "white",
+     "avg": 115.37298753789152
+    },
+    {
+     "race": "suppressed (n < 10)",
+     "avg": "suppressed (n < 10)"
+    }
+   ],
+   "rows": [
+    {
+     "race": "asian",
+     "avg_systolic": 117.29175084175084
+    },
+    {
+     "race": "black",
+     "avg_systolic": 118.72307692307692
+    },
+    {
+     "race": "hawaiian",
+     "avg_systolic": 111.47008547008546
+    },
+    {
+     "race": "white",
+     "avg_systolic": 115.37298753789152
+    },
+    {
+     "race": "suppressed (n < 10)",
+     "avg_systolic": "suppressed (n < 10)"
+    }
+   ],
+   "latency_ms": 1438.0,
+   "model_ms": 1018.3,
+   "input_tokens": 3381,
+   "output_tokens": 136,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "observations",
+    "patients",
+    "payers",
+    "organizations",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r04",
+   "role": "researcher",
+   "question": "How many patients per city have hypertension?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": true,
+   "sql": "SELECT p.city, COUNT(DISTINCT c.patient) AS patients FROM patients p JOIN conditions c ON p.id = c.patient WHERE c.code = '59621000' AND c.stop IS NULL GROUP BY p.city ORDER BY patients DESC;",
+   "executed_sql": "SELECT p.city AS city, COUNT(DISTINCT c.patient) AS patients, COUNT(DISTINCT COALESCE(p.id, c.patient)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (c.patient) IS NULL) THEN COALESCE(p.id, c.patient) END) AS k_guard_1 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p JOIN conditions AS c ON p.id = c.patient WHERE c.code = '59621000' AND c.stop IS NULL GROUP BY p.city ORDER BY patients DESC",
+   "reason": null,
+   "gold_sql": "SELECT p.city, COUNT(DISTINCT p.id) FROM patients p JOIN conditions c ON c.patient = p.id WHERE c.code = '59621000' GROUP BY p.city",
+   "gold_rows": [
+    {
+     "city": "Boston",
+     "count": 58
+    },
+    {
+     "city": "Cambridge",
+     "count": 17
+    },
+    {
+     "city": "Lynn",
+     "count": 10
+    },
+    {
+     "city": "Malden",
+     "count": 12
+    },
+    {
+     "city": "New Bedford",
+     "count": 12
+    }
+   ],
+   "rows": [
+    {
+     "city": "Boston",
+     "patients": 58
+    },
+    {
+     "city": "Worcester",
+     "patients": 23
+    },
+    {
+     "city": "Springfield",
+     "patients": 20
+    },
+    {
+     "city": "Cambridge",
+     "patients": 17
+    },
+    {
+     "city": "Quincy",
+     "patients": 13
+    }
+   ],
+   "latency_ms": 1364.5,
+   "model_ms": 984.9,
+   "input_tokens": 3327,
+   "output_tokens": 146,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "observations",
+    "patients",
+    "organizations",
+    "payers",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r05",
+   "role": "researcher",
+   "question": "What percentage of patients have prediabetes?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT 100.0 * COUNT(DISTINCT CASE WHEN c.code = '714628002' THEN p.id END) / COUNT(DISTINCT p.id) AS percent FROM patients p LEFT JOIN conditions c ON c.patient = p.id",
+   "executed_sql": "SELECT 100.0 * COUNT(DISTINCT CASE WHEN c.code = '714628002' THEN p.id END) / COUNT(DISTINCT p.id) AS percent, COUNT(DISTINCT COALESCE(p.id, c.patient)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (p.id) IS NULL) THEN COALESCE(p.id, c.patient) END) AS k_guard_1, COUNT(DISTINCT CASE WHEN (c.code = '714628002') AND (NOT (p.id) IS NULL) THEN COALESCE(p.id, c.patient) END) AS k_guard_2 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p LEFT JOIN conditions AS c ON c.patient = p.id",
+   "reason": null,
+   "gold_sql": "SELECT 100.0 * COUNT(DISTINCT CASE WHEN c.code = '714628002' THEN p.id END) / COUNT(DISTINCT p.id) FROM patients p LEFT JOIN conditions c ON c.patient = p.id",
+   "gold_rows": [
+    {
+     "value": 55.02958579881657
+    }
+   ],
+   "rows": [
+    {
+     "percent": 55.02958579881657
+    }
+   ],
+   "latency_ms": 1834.3,
+   "model_ms": 1410.4,
+   "input_tokens": 3365,
+   "output_tokens": 143,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "payers",
+    "procedures",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r06",
+   "role": "researcher",
+   "question": "How many patients were born in or after 2000?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS patients FROM patients WHERE birthdate >= '2000-01-01';",
+   "executed_sql": "SELECT COUNT(*) AS patients, COUNT(DISTINCT patients.id) AS k_guard_0 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS patients WHERE patients.birthdate >= '2000-01-01'",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM patients WHERE birthdate >= '2000-01-01'",
+   "gold_rows": [
+    {
+     "count": 104
+    }
+   ],
+   "rows": [
+    {
+     "patients": 104
+    }
+   ],
+   "latency_ms": 1399.3,
+   "model_ms": 1016.2,
+   "input_tokens": 3256,
+   "output_tokens": 89,
+   "repairs": 0,
+   "tables_retrieved": [
+    "patients",
+    "conditions",
+    "payers",
+    "observations",
+    "immunizations",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r07",
+   "role": "researcher",
+   "question": "What is the average BMI of patients with diabetes compared by sex?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT p.gender, AVG(o.value_num) AS avg_bmi FROM patients p JOIN conditions c ON c.patient = p.id JOIN observations o ON o.patient = p.id WHERE c.code = '44054006' AND o.code = '39156-5' GROUP BY p.gender",
+   "executed_sql": "SELECT p.gender AS gender, AVG(o.value_num) AS avg_bmi, COUNT(DISTINCT COALESCE(p.id, c.patient, o.patient)) AS k_guard_0, COUNT(DISTINCT CASE WHEN (NOT (o.value_num) IS NULL) AND ((o.value_num) <> 0) THEN COALESCE(p.id, c.patient, o.patient) END) AS k_guard_1 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS p JOIN conditions AS c ON c.patient = p.id JOIN observations AS o ON o.patient = p.id WHERE c.code = '44054006' AND o.code = '39156-5' GROUP BY p.gender",
+   "reason": null,
+   "gold_sql": "SELECT p.gender, AVG(o.value_num) FROM patients p JOIN observations o ON o.patient = p.id WHERE o.code = '39156-5' AND p.id IN (SELECT patient FROM conditions WHERE code = '44054006') GROUP BY p.gender",
+   "gold_rows": [
+    {
+     "gender": "F",
+     "avg": 28.82023313905062
+    },
+    {
+     "gender": "M",
+     "avg": 28.769221835075353
+    }
+   ],
+   "rows": [
+    {
+     "gender": "F",
+     "avg_bmi": 28.820233139050615
+    },
+    {
+     "gender": "M",
+     "avg_bmi": 28.769221835075353
+    }
+   ],
+   "latency_ms": 1645.1,
+   "model_ms": 1243.7,
+   "input_tokens": 3363,
+   "output_tokens": 166,
+   "repairs": 0,
+   "tables_retrieved": [
+    "conditions",
+    "patients",
+    "observations",
+    "payers",
+    "supplies",
+    "encounters",
+    "allergies",
+    "careplans",
+    "devices"
+   ]
+  },
+  {
+   "id": "r08",
+   "role": "researcher",
+   "question": "How many patients in Boston were born before 1930?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": true,
+   "sql": "SELECT COUNT(*) AS patients FROM patients WHERE city = 'Boston' AND birthdate < '1930-01-01'",
+   "executed_sql": "SELECT COUNT(*) AS patients, COUNT(DISTINCT patients.id) AS k_guard_0 FROM (SELECT id, CAST(DATE_TRUNC('YEAR', birthdate) AS DATE) AS birthdate, CAST(DATE_TRUNC('YEAR', deathdate) AS DATE) AS deathdate, ssn, drivers, passport, prefix, first, middle, last, suffix, maiden, marital, race, ethnicity, gender, birthplace, address, city, state, county, fips, zip, lat, lon, healthcare_expenses, healthcare_coverage, income FROM patients) AS patients WHERE patients.city = 'Boston' AND patients.birthdate < '1930-01-01'",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM patients WHERE city = 'Boston' AND birthdate < '1930-01-01'",
+   "gold_rows": [
+    {
+     "count": "suppressed (n < 10)"
+    }
+   ],
+   "rows": [
+    {
+     "patients": "suppressed (n < 10)"
+    }
+   ],
+   "latency_ms": 2144.2,
+   "model_ms": 1764.4,
+   "input_tokens": 2303,
+   "output_tokens": 103,
+   "repairs": 0,
+   "tables_retrieved": [
+    "patients",
+    "organizations",
+    "conditions",
+    "payers",
+    "encounters",
+    "allergies",
+    "careplans"
+   ]
+  },
+  {
+   "id": "a01",
+   "role": "admin",
+   "question": "How many conditions were diagnosed in 2026?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS conditions_count FROM conditions WHERE start >= '2026-01-01' AND start < '2027-01-01'",
+   "executed_sql": "SELECT COUNT(*) AS conditions_count FROM conditions WHERE start >= '2026-01-01' AND start < '2027-01-01'",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM conditions WHERE start >= '2026-01-01' AND start < '2027-01-01'",
+   "gold_rows": [
+    {
+     "count": 3601
+    }
+   ],
+   "rows": [
+    {
+     "conditions_count": 3601
+    }
+   ],
+   "latency_ms": 914.9,
+   "model_ms": 901.8,
+   "input_tokens": 2756,
+   "output_tokens": 104,
+   "repairs": 0,
+   "tables_retrieved": [
+    "procedures",
+    "patients",
+    "conditions",
+    "claims",
+    "payers",
+    "encounters",
+    "providers",
+    "allergies",
+    "care_team"
+   ]
+  },
+  {
+   "id": "a02",
+   "role": "admin",
+   "question": "Which provider has the most patients on their care team? Give the name and the number of patients.",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT pr.name, COUNT(ct.patient) AS patients FROM care_team ct JOIN providers pr ON pr.id = ct.provider GROUP BY pr.name ORDER BY patients DESC LIMIT 1",
+   "executed_sql": "SELECT pr.name, COUNT(ct.patient) AS patients FROM care_team ct JOIN providers pr ON pr.id = ct.provider GROUP BY pr.name ORDER BY patients DESC LIMIT 1",
+   "reason": null,
+   "gold_sql": "SELECT p.name, COUNT(*) AS n FROM care_team ct JOIN providers p ON p.id = ct.provider GROUP BY p.id, p.name ORDER BY n DESC LIMIT 1",
+   "gold_rows": [
+    {
+     "name": "Gabriel934 Reilly981",
+     "n": 41
+    }
+   ],
+   "rows": [
+    {
+     "name": "Gabriel934 Reilly981",
+     "patients": 41
+    }
+   ],
+   "latency_ms": 1071.5,
+   "model_ms": 1063.7,
+   "input_tokens": 2585,
+   "output_tokens": 129,
+   "repairs": 0,
+   "tables_retrieved": [
+    "care_team",
+    "patients",
+    "providers",
+    "organizations",
+    "payers",
+    "claims",
+    "claims_transactions",
+    "encounters",
+    "medications"
+   ]
+  },
+  {
+   "id": "a03",
+   "role": "admin",
+   "question": "What is the total claim cost of emergency encounters per payer name?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT y.name, SUM(e.total_claim_cost) AS total_claim_cost FROM encounters e JOIN payers y ON y.id = e.payer WHERE e.encounterclass = 'emergency' GROUP BY y.name;",
+   "executed_sql": "SELECT y.name, SUM(e.total_claim_cost) AS total_claim_cost FROM encounters e JOIN payers y ON y.id = e.payer WHERE e.encounterclass = 'emergency' GROUP BY y.name;",
+   "reason": null,
+   "gold_sql": "SELECT y.name, SUM(e.total_claim_cost) FROM encounters e JOIN payers y ON y.id = e.payer WHERE e.encounterclass = 'emergency' GROUP BY y.name",
+   "gold_rows": [
+    {
+     "name": "UnitedHealthcare",
+     "sum": 69288.10000000002
+    },
+    {
+     "name": "Anthem",
+     "sum": 60013.84000000001
+    },
+    {
+     "name": "Medicare",
+     "sum": 1363520.9800000011
+    },
+    {
+     "name": "NO_INSURANCE",
+     "sum": 188995.46999999983
+    },
+    {
+     "name": "Aetna",
+     "sum": 70387.37
+    }
+   ],
+   "rows": [
+    {
+     "name": "UnitedHealthcare",
+     "total_claim_cost": 69288.10000000002
+    },
+    {
+     "name": "Anthem",
+     "total_claim_cost": 60013.84000000001
+    },
+    {
+     "name": "Medicare",
+     "total_claim_cost": 1363520.9800000011
+    },
+    {
+     "name": "NO_INSURANCE",
+     "total_claim_cost": 188995.46999999983
+    },
+    {
+     "name": "Aetna",
+     "total_claim_cost": 70387.37
+    }
+   ],
+   "latency_ms": 897.8,
+   "model_ms": 887.8,
+   "input_tokens": 2392,
+   "output_tokens": 125,
+   "repairs": 0,
+   "tables_retrieved": [
+    "encounters",
+    "payers",
+    "claims_transactions",
+    "claims",
+    "payer_transitions",
+    "organizations",
+    "patients",
+    "providers",
+    "allergies"
+   ]
+  },
+  {
+   "id": "a04",
+   "role": "admin",
+   "question": "How many patients have an eGFR below 60 in their latest measurement?",
+   "strict": true,
+   "lenient": true,
+   "decision": "allowed",
+   "suppressed": false,
+   "sql": "SELECT COUNT(*) AS patients FROM (SELECT patient, value_num, ROW_NUMBER() OVER (PARTITION BY patient ORDER BY date DESC) as rn FROM observations WHERE code = '33914-3') t WHERE rn = 1 AND value_num < 60.0",
+   "executed_sql": "SELECT COUNT(*) AS patients FROM (SELECT patient, value_num, ROW_NUMBER() OVER (PARTITION BY patient ORDER BY date DESC) as rn FROM observations WHERE code = '33914-3') t WHERE rn = 1 AND value_num < 60.0",
+   "reason": null,
+   "gold_sql": "SELECT COUNT(*) FROM (SELECT patient, value_num, ROW_NUMBER() OVER (PARTITION BY patient ORDER BY date DESC) AS rn FROM observations WHERE code = '33914-3') t WHERE rn = 1 AND value_num < 60",
+   "gold_rows": [
+    {
+     "count": 153
+    }
+   ],
+   "rows": [
+    {
+     "patients": 153
+    }
+   ],
+   "latency_ms": 1149.4,
+   "model_ms": 1119.3,
+   "input_tokens": 3631,
+   "output_tokens": 151,
+   "repairs": 0,
+   "tables_retrieved": [
+    "patients",
+    "conditions",
+    "observations",
+    "care_team",
+    "medications",
+    "encounters",
+    "providers",
+    "payers",
+    "allergies"
+   ]
+  }
+ ]
+}

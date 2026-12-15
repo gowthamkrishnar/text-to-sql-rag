@@ -88,7 +88,7 @@ whether something is allowed.
 
 `LLM_PROVIDER=gemini` uses `ChatGoogleGenerativeAI` (with fallback to two other Gemini models on errors) and
 `GoogleGenerativeAIEmbeddings` (`gemini-embedding-001`, 768 dims). `LLM_PROVIDER=ollama` uses `ChatOllama`
-(`llama3.2`) and `OllamaEmbeddings` (`nomic-embed-text`). Each embedding model gets its own Chroma collections
+(`llama3.1:8b`) and `OllamaEmbeddings` (`nomic-embed-text`). Each embedding model gets its own Chroma collections
 in `backend/rag_store_lc`. Temperature is 0.
 
 ## API

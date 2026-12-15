@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     # Which model provider LangChain uses: "gemini" (cloud) or "ollama" (local, no data leaves the machine)
     LLM_PROVIDER: str = "gemini"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "llama3.2"
+    OLLAMA_MODEL: str = "llama3.1:8b"
     OLLAMA_NUM_CTX: int = 8192               # room for prompt + answer. Ollama used 4096 here, too small for our longest prompts
     OLLAMA_EMBED_MODEL: str = "nomic-embed-text"
     LLM_TEMPERATURE: float = 0.0

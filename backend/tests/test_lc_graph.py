@@ -198,3 +198,10 @@ def test_answers_without_sql_end_as_an_error(db, tmp_path):
     graph, _, _ = make(db, ScriptedLLM(""), tmp_path)
     s = run_question(graph, "q", "alice", "admin")
     assert s["decision"] == "error" and s["repairs"] == 2
+
+
+def test_unclosed_quote_goes_to_repair_instead_of_crashing(db, tmp_path):
+    llm = ScriptedLLM("SELECT cgpa FROM students WHERE first_name = 'Ann", "SELECT cgpa FROM students")
+    graph, _, _ = make(db, llm, tmp_path)
+    s = run_question(graph, "q", "alice", "admin")
+    assert s["decision"] == "allowed" and s["repairs"] == 1 and s["repair_history"][0]["kind"] == "invalid"

@@ -106,6 +106,8 @@ A second pipeline now runs next to the original one (which is unchanged, so the 
   a failed model call ends as an audited error. This is separate from the repair loop, which fixes wrong SQL.
 * **LangSmith tracing** (optional, `LC_TRACING=true` + `LANGSMITH_API_KEY`): each request is one trace with a run
   per step and per model call. Result rows and the answer text are removed before anything is sent.
+* **Langfuse tracing** (optional, `bash scripts/langfuse.sh start`): the same view on your own machine, with the same redaction
+  ([docs/LANGFUSE.md](docs/LANGFUSE.md)).
 
 Try it after `docker compose up` (put e.g. `DEMO_API_KEY_ANALYST=<16+ random characters>` in `.env` first):
 

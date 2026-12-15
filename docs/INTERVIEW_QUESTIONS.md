@@ -9,7 +9,7 @@ A care team asks a question in English and gets a table, a chart and the SQL. A 
 Their data is in databases, and most clinicians do not write SQL. "Which of my patients have not had an HbA1c in six months?" should not need a ticket to the IT department. But whoever asks must only see what they are allowed to.
 
 **3. Why not put the whole schema in the prompt?**
-Not because of accuracy. I measured it: with 215 tables the full schema was right on 26 of 30 questions and retrieval on 25 of 30, no real difference (`results/clinical/scale_accuracy.json`, gemini-3.1-flash-lite). The reasons are cost and control. The full schema needed about 18,600 tokens per question at 215 tables, retrieval about 3,900. And every role would read the names of tables it may not use. Saying "retrieval makes it more accurate" would be wrong for my data.
+Not because of accuracy. I measured it: with 215 tables the full schema and retrieval were both right on 52 of 60 questions, and at no size was there a real difference (`results/clinical/scale_accuracy.json`, gemini-3.1-flash-lite). The reasons are cost and control. The full schema needed about 18,600 tokens per question at 215 tables, retrieval about 3,900. And every role would read the names of tables it may not use. Saying "retrieval makes it more accurate" would be wrong for my data.
 
 **4. With only 18 tables, why use retrieval at all?**
 For 18 tables the gain is small: about 3,300 instead of 4,400 tokens, and the role filter. It pays off as the database grows, because the prompt stays the same size. I checked that it keeps finding the right tables: with 215 tables the prompt still had every needed table for 221 of 237 questions, against 230 of 237 with 17 (`results/clinical/scale_recall.json`, e5-base-v2). Two honest limits: my extra tables were unrelated, while a real hospital has many similar ones; and both variants used the same retrieved solved examples, so the examples may matter more than the table selection.
@@ -76,6 +76,9 @@ A sign-in through the hospital, PostgreSQL row-level security, a local or contra
 
 **25. What would you do next?**
 Three things in this order: row-level security as a second wall under the row filters; a test set written by somebody else, ideally a diabetes nurse; a query budget for researchers.
+
+**26. Why Langfuse, when you already have evaluation scripts?**
+They answer different questions. The scripts say how good the system is over hundreds of questions. Langfuse shows one question: each step, its time, its tokens, and the SQL. I run it on my own machine because a question can contain a patient's name, and I remove result rows, the answer and the username before anything is sent. `redact()` in `app/lc/tracing.py`. It does not make the answers more accurate.
 
 ## Practise
 

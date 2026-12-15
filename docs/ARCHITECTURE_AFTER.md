@@ -61,6 +61,7 @@ reducer, so every visited node and every model call is recorded.
   `step_ms` and `transient_errors`; `/ask` returns them as `usage`, `llm_calls`, `step_ms`.
 * **LangSmith** (`LC_TRACING=true`): `run_question` passes a tracer whose client removes `rows` and `summary`
   from every run before sending (`app/lc/tracing.py`).
+* **Langfuse** (`scripts/langfuse.sh`): the same, on your own machine (`docs/LANGFUSE.md`).
 
 ## Defence in depth: four RBAC layers
 

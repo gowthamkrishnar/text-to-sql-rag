@@ -222,6 +222,16 @@ def test_redact_removes_rows_and_answer_text_everywhere():
     assert out["columns"] == ["email"] and data["rows"][0]["email"] == "ann@x.edu"   # original untouched
 
 
+def test_redact_removes_who_asked():
+    from app.security.policy import load_clinical_policies
+
+    policy = load_clinical_policies()["synthea"]["clinician"].bind({"provider_id": "prov-123"})
+    out = tracing.redact({"username": "dr_x", "attributes": {"provider_id": "prov-123"}, "policy": policy, "role": "clinician",
+                          "sql": "SELECT 1", "executed_sql": "SELECT 1 WHERE provider = 'prov-123'"})
+    assert "prov-123" not in str(out) and "dr_x" not in str(out)
+    assert out["role"] == "clinician" and out["sql"] == "SELECT 1"
+
+
 def test_tracing_is_off_by_default(monkeypatch):
     monkeypatch.setattr(settings, "LC_TRACING", False)
     cfg = tracing.run_config("analyst", "gemini")
@@ -328,3 +338,42 @@ def test_old_pipeline_call_is_untouched_when_tracing_is_off(monkeypatch):
             return {"candidates": [{"content": {"parts": [{"text": "x"}]}}], "usageMetadata": {}}
     res = call_gemini("p", "k", ["m1"], post=lambda *a, **k: R())
     assert res.text == "x" and res.output_tokens is None
+
+
+# --- Langfuse tracing -------------------------------------------------------------------------------------------
+def test_langfuse_is_off_without_the_switch_and_keys(monkeypatch):
+    assert "callbacks" not in tracing.run_config("admin", "gemini")
+    monkeypatch.setattr(settings, "LANGFUSE_TRACING", True)
+    monkeypatch.setattr(settings, "LANGFUSE_SECRET_KEY", "")
+    assert not tracing.langfuse_enabled() and "callbacks" not in tracing.run_config("admin", "gemini")
+
+
+def test_langfuse_never_points_at_the_cloud_by_default():
+    from app.core.config import Settings
+
+    assert Settings.model_fields["LANGFUSE_BASE_URL"].default.startswith("http://localhost")
+
+
+def test_langfuse_traces_the_steps_but_never_result_rows(db, tmp_path, monkeypatch):
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    memory = InMemorySpanExporter()               # stands in for the network: holds exactly what would be sent
+    monkeypatch.setattr(settings, "LC_TRACING", False)
+    monkeypatch.setattr(settings, "LANGFUSE_TRACING", True)
+    monkeypatch.setattr(settings, "LANGFUSE_PUBLIC_KEY", "pk-lf-test")
+    monkeypatch.setattr(settings, "LANGFUSE_SECRET_KEY", "sk-lf-test")
+    tracing.reset_langfuse()
+    try:
+        tracing.get_langfuse(span_exporter=memory)
+        graph, deps, _ = make(db, RawLLM("SELECT first_name, email FROM students"), tmp_path)
+        s = run_question(graph, "student emails", "alice", "admin", provider="fake")
+        tracing.flush()
+        spans = memory.get_finished_spans()
+    finally:
+        tracing.reset_langfuse()
+    assert s["rows"][0]["email"] == "ann@x.edu"   # the API answer is unchanged
+    assert {"authorize", "generate_sql", "validate_sql", "execute_sql", "mask_output", "audit"} <= {x.name for x in spans}
+    sent = "\n".join(x.to_json() for x in spans)
+    assert "student emails" in sent and "SELECT first_name, email FROM students" in sent and "rows hidden" in sent
+    for value in ("ann@x.edu", "bob@x.edu", "Ann", "Bob", "alice", "sk-lf-test"):
+        assert value not in sent, f"{value} was sent to Langfuse"

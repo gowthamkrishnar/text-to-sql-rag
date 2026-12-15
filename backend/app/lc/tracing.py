@@ -1,5 +1,8 @@
 """
-LangSmith tracing for the LangGraph pipeline, with the result data removed. Off unless LC_TRACING=true.
+Tracing for the LangGraph pipeline, with the result data removed. Two tracers, both off by default:
+  * Langfuse (LANGFUSE_TRACING=true): runs on your own machine, so questions stay there too (docs/LANGFUSE.md)
+  * LangSmith (LC_TRACING=true): a hosted service
+Both use the same `redact` function below.
 
 What a trace shows: one run per /ask request, a child run per graph step (authorize, retrieve_schema, ...) and per
 model call, each with its latency; model runs also carry the token counts. Tags/metadata record role and provider,
@@ -25,6 +28,9 @@ logger = logging.getLogger(__name__)
 
 # State / output keys whose values come from the database result
 REDACTED_KEYS = {"rows", "summary"}
+# Who asked: the role is enough to filter traces. The policy and the executed SQL hold the user's row filter, for example
+# the clinician's provider id; the SQL the model wrote ("sql") does not and stays in the trace.
+IDENTITY_KEYS = {"username", "attributes", "policy", "executed_sql"}
 _MAX_DEPTH = 8
 
 _client = None
@@ -46,6 +52,8 @@ def redact(value: Any, _depth: int = 0) -> Any:
         for k, v in value.items():
             if k in REDACTED_KEYS and v:
                 out[k] = f"[{len(v)} rows hidden]" if isinstance(v, list) else "[hidden: built from result rows]"
+            elif k in IDENTITY_KEYS and v:
+                out[k] = "[hidden: identifies the user]"
             else:
                 out[k] = redact(v, _depth + 1)
         return out
@@ -75,6 +83,41 @@ def set_client(client) -> None:
         _client = client
 
 
+_langfuse = None
+
+
+def langfuse_enabled() -> bool:
+    from app.core.config import settings
+
+    return bool(settings.LANGFUSE_TRACING and settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY)
+
+
+def get_langfuse(span_exporter=None):
+    """One Langfuse client for the process. `mask` runs on every input, output and metadata before it is sent."""
+    global _langfuse
+    from langfuse import Langfuse
+    from opentelemetry.sdk.trace import TracerProvider
+
+    from app.core.config import settings
+
+    with _client_lock:
+        if _langfuse is None:
+            # its own TracerProvider, so that other libraries' telemetry is not mixed in
+            _langfuse = Langfuse(public_key=settings.LANGFUSE_PUBLIC_KEY, secret_key=settings.LANGFUSE_SECRET_KEY,
+                                 base_url=settings.LANGFUSE_BASE_URL, mask=lambda *, data, **_: redact(data),
+                                 tracer_provider=TracerProvider(), span_exporter=span_exporter)
+        return _langfuse
+
+
+def reset_langfuse() -> None:
+    """Tests start with a fresh client."""
+    global _langfuse
+    with _client_lock:
+        if _langfuse is not None:
+            _langfuse.shutdown()
+        _langfuse = None
+
+
 def run_config(role: str, provider: str, extra_tags: Optional[List[str]] = None) -> Dict[str, Any]:
     """RunnableConfig for one graph run: the redacting tracer (if tracing is on), tags and metadata."""
     from app.core.config import settings
@@ -83,13 +126,24 @@ def run_config(role: str, provider: str, extra_tags: Optional[List[str]] = None)
     config: Dict[str, Any] = {"run_name": "text-to-sql /ask", "tags": tags,
                               # the username is not sent; the role is enough to filter traces
                               "metadata": {"role": role, "provider": provider}}
+    callbacks: List[Any] = []
     if enabled():
         try:
             from langchain_core.tracers.langchain import LangChainTracer
 
-            config["callbacks"] = [LangChainTracer(client=get_client(), project_name=settings.LANGSMITH_PROJECT)]
+            callbacks.append(LangChainTracer(client=get_client(), project_name=settings.LANGSMITH_PROJECT))
         except Exception as exc:  # tracing must never break a request
             logger.warning("LangSmith tracing disabled for this run: %s", exc)
+    if langfuse_enabled():
+        try:
+            from langfuse.langchain import CallbackHandler
+
+            get_langfuse()
+            callbacks.append(CallbackHandler(public_key=settings.LANGFUSE_PUBLIC_KEY))
+        except Exception as exc:
+            logger.warning("Langfuse tracing disabled for this run: %s", exc)
+    if callbacks:
+        config["callbacks"] = callbacks
     return config
 
 
@@ -100,6 +154,11 @@ def flush() -> None:
             _client.flush()
         except Exception as exc:
             logger.debug("LangSmith flush failed: %s", exc)
+    if _langfuse is not None:
+        try:
+            _langfuse.flush()
+        except Exception as exc:
+            logger.debug("Langfuse flush failed: %s", exc)
 
 
 def trace_old_gemini(fn):

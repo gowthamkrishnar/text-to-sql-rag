@@ -101,8 +101,9 @@ def health() -> Dict[str, Any]:
         "database": {"connected": db_ok, "dialect": engine.dialect.name},
         "llm_provider": {"name": provider, "ready": provider_problem is None, "problem": provider_problem},
         "rbac": {"roles": roles, "policy_error": policy_error, "enabled_demo_users": len(load_accounts())},
-        # Whether LangSmith tracing (with result rows removed) is on; never the key itself
+        # Which tracers (with result rows removed) are on; never the keys themselves
         "tracing": {"langsmith": bool(settings.LC_TRACING and settings.LANGSMITH_API_KEY),
-                    "project": settings.LANGSMITH_PROJECT if settings.LC_TRACING else None},
+                    "project": settings.LANGSMITH_PROJECT if settings.LC_TRACING else None,
+                    "langfuse": bool(settings.LANGFUSE_TRACING and settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY)},
         "checked_in_ms": round((time.perf_counter() - t0) * 1000, 1),
     }

@@ -173,3 +173,16 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - The user ran `scripts/run_clinical_evals.sh postgres` on the project's PostgreSQL 16. It reuses the cached model answers, so it tests the database, filters and masks, not new answers of the model.
 - Same scores as on the SQLite copy. One decision differs: the SSN written backwards is now answered, and the value is masked (PostgreSQL has `REVERSE`).
 - The Llama and Qwen parts stopped at the first question, as intended with `--offline`: they have no cached answers until the `local` run is done.
+
+## Langfuse (15 December 2026)
+- Added because it can run on the user's own machine: a question can contain a patient's name, and LangSmith is a hosted service. LangSmith stays available; both are off by default and share one `redact` function.
+- The username, the user's attributes, the policy and the executed SQL are now removed from traces too (for both tracers): a check of a real stored trace found the clinician's provider id in the last two. The role and the SQL the model wrote stay.
+- Its Docker setup is a separate file and project, so the normal app does not get six more containers. Only the web page is published, on this computer only, and Langfuse's usage statistics are off.
+- The backend receives only the Langfuse keys, not the passwords of the Langfuse databases.
+- The evaluation scripts stay the source of every number in the docs.
+
+## Scale test with 60 questions (15 December 2026)
+- Questions 31 to 60 of the same fixed random order were added at all five sizes; none repeats, and the first 30 kept their saved answers. The conclusion did not change: no accuracy difference at any size, and a much smaller prompt with retrieval.
+
+## EHRSQL finished (15 December 2026)
+- Both Gemini runs now cover all 300 questions, so their percentages can be compared directly.

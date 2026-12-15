@@ -25,5 +25,8 @@ langchain-ollama==1.2.0
 langchain-chroma==1.2.0
 # Tracing (latency, tokens) of the LangGraph pipeline; already pulled in by langchain-core, pinned here
 langsmith==0.16.10
+langfuse==5.3.0
+# the same release as the other opentelemetry packages (ChromaDB brings them)
+opentelemetry-exporter-otlp-proto-http==1.45.1
 # SQL parsing into a syntax tree for the permission checks
 sqlglot==30.38.0

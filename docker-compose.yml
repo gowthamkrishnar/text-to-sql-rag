@@ -29,6 +29,8 @@ services:
     restart: always
     env_file:
       - .env
+      - path: .env.langfuse.app   # written by scripts/langfuse.sh; switches tracing on
+        required: false
     environment:
       POSTGRES_SERVER: postgres
       POSTGRES_PORT: 5432

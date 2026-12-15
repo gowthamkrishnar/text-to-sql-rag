@@ -116,6 +116,13 @@ class Settings(BaseSettings):
     LANGSMITH_PROJECT: str = "text-to-sql-rag"
     LANGSMITH_ENDPOINT: str = ""             # empty = LangSmith cloud default; set for EU or self-hosted
 
+    # --- Langfuse tracing of the LangGraph pipeline, on your own machine (docs/LANGFUSE.md). Off by default.
+    # Same redaction as above. The address has no cloud default, so traces cannot leave the machine by accident.
+    LANGFUSE_TRACING: bool = False
+    LANGFUSE_PUBLIC_KEY: str = ""
+    LANGFUSE_SECRET_KEY: str = ""
+    LANGFUSE_BASE_URL: str = "http://localhost:3100"
+
     # --- Role-based access control (see config/rbac_policies.yaml and config/users.yaml) ---
     RBAC_CONFIG_DIR: str = ""                # empty = auto-detect the repository's config/ folder
     AUDIT_DB_PATH: str = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "audit_log.db"))

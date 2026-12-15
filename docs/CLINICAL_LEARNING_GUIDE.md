@@ -46,7 +46,7 @@ query needs that table. The text alone cannot show this; a similar solved questi
 *together* and gives a relevance score. That is more precise but slow, so it only re-orders the first 15 hits. `backend/app/lc/hf_models.py`,
 class `Reranker`.
 
-**What retrieval brings, measured.** Not better answers: with 215 tables the full schema in the prompt was right as often (26 against 25 of 30). It brings a prompt that stays
+**What retrieval brings, measured.** Not better answers: with 215 tables the full schema in the prompt was right as often (52 of 60 each). It brings a prompt that stays
 small (about 3,900 instead of 18,600 tokens) and a place to leave out tables the role may not see. Section 6 of the report.
 
 **Why a medical embedding model might help, or not.** PubMedBERT was trained on medical papers, so it should know that HbA1c belongs to diabetes.

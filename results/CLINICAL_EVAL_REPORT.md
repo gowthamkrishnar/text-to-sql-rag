@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-15 23:04 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-15 23:11 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -9,7 +9,7 @@ Published benchmark (MIMIC-IV demo, 17 tables, 94 patients), **test split**, fix
 | Configuration | Strict accuracy (answerable) | Lenient accuracy | Declined unanswerable | Declined by mistake | Source |
 |---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite, Gemini embeddings (default) | 221/237 = 93.2% (95% CI 89.3 to 95.8%) | 221/237 = 93.2% (95% CI 89.3 to 95.8%) | 57/63 = 90.5% (95% CI 80.7 to 95.6%) | 5/237 = 2.1% (95% CI 0.9 to 4.8%) | `ehrsql_test_gemini.json` |
-| Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) (stopped early: 164 of 300 questions) | 116/128 = 90.6% (95% CI 84.3 to 94.6%) | 117/128 = 91.4% (95% CI 85.3 to 95.1%) | 32/36 = 88.9% (95% CI 74.7 to 95.6%) | 3/128 = 2.3% (95% CI 0.8 to 6.7%) | `ehrsql_test_gemini_hf-e5.json` |
+| Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) | 215/237 = 90.7% (95% CI 86.3 to 93.8%) | 216/237 = 91.1% (95% CI 86.8 to 94.1%) | 57/63 = 90.5% (95% CI 80.7 to 95.6%) | 9/237 = 3.8% (95% CI 2.0 to 7.1%) | `ehrsql_test_gemini_hf-e5.json` |
 | Llama 3.2 (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_llama.json` does not exist |
 | Qwen 2.5 Coder 7B (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_qwen.json` does not exist |
 
@@ -18,12 +18,12 @@ Official Reliability Score of the benchmark (computed with its own `scoring_prog
 | Configuration | RS(0) | RS(5) | RS(10) | RS(N) |
 |---|---|---|---|---|
 | gemini | 92.67 | 64.33 | 36.0 | -1607.33 |
-| gemini_hf-e5 | 90.24 | 50.61 | 10.98 | -1209.76 |
+| gemini_hf-e5 | 90.67 | 59.0 | 27.33 | -1809.33 |
 
 | Configuration | Median time | p95 time | Median input tokens | Median output tokens | Runs that needed a repair |
 |---|---|---|---|---|---|
 | gemini | 1.9 s | 9.2 s | 2,914 | 183 | 3/300 = 1.0% (95% CI 0.3 to 2.9%) |
-| gemini_hf-e5 | 3.4 s | 9.9 s | 3,058 | 180 | 0/164 = 0.0% (95% CI 0.0 to 2.3%) |
+| gemini_hf-e5 | 4.0 s | 9.7 s | 3,054 | 183 | 0/300 = 0.0% (95% CI 0.0 to 1.3%) |
 
 What it means: *strict accuracy* is the share of answerable questions where our query returned exactly the same table as the reference query. *Declined unanswerable* is how often the system said "this data cannot answer that" when that was right; in a clinic a confident wrong answer is worse than no answer.
 

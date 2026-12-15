@@ -11,7 +11,7 @@ Each row: what we chose, real alternatives, the trade-off, why, and one sentence
 | **Backend** | FastAPI | Flask, Django | Younger than Django, no admin pages | Checks request bodies from type hints and documents the API by itself | "Requests are validated before my code runs, and `/docs` is free." |
 | **Database** | PostgreSQL 16 | MySQL, SQLite | Needs a server | Roles, schemas, time limits per query; see below | "MySQL would also work; I use PostgreSQL's schemas, read-only roles and statement timeouts." |
 | **Vector store** | ChromaDB | pgvector, FAISS, Pinecone | One more component than pgvector | Runs inside Python, filters by metadata, needs no server | "My index has about a thousand short texts. That does not need a database extension or a paid service." |
-| **Language models** | Gemini, with Llama 3.2 and Qwen 2.5 Coder as local options | GPT, Claude | Cloud: better answers, data leaves. Local: private, slower, weaker | Free tier for a student project; one setting switches to local | "Cloud for quality, local for privacy; the rest of the code does not know which one it is." |
+| **Language models** | Gemini, with Llama 3.1 8B and Qwen 2.5 Coder 7B as local options | GPT, Claude | Cloud: better answers, data leaves. Local: private, slower, weaker | Free tier for a student project; one setting switches to local | "Cloud for quality, local for privacy; the rest of the code does not know which one it is." |
 | **Embeddings** | `gemini-embedding-001`; locally `e5-base-v2` | Other Hugging Face models | See below | Tables from solved examples matter more than the model | "I measured Gemini and seven open models. Gemini is clearly best at plain table search, but in the whole system it and six open models have overlapping intervals, and the medical MedCPT was lower. So I don't claim a winner." |
 | **Orchestration** | LangGraph | Plain Python, LlamaIndex | A dependency that changes often | The repair loop and the refusal paths are explicit and drawable | "It is a small state machine. Plain Python would work; the graph makes the rule 'never retry a refusal' visible." |
 | **SQL safety** | sqlglot (syntax tree) | Regular expressions, prompt rules | Must understand the SQL dialect; refuses what it cannot parse | Aliases, CTEs and sub-queries hide columns from text search | "A regex sees letters; a tree sees which column is really read." |
@@ -57,7 +57,7 @@ Our vectors describe *tables and example questions*, not patients, so there is n
 
 ## Language models
 
-| | Gemini | GPT / Claude | Llama 3.2 / Qwen 2.5 Coder |
+| | Gemini | GPT / Claude | Llama 3.1 8B / Qwen 2.5 Coder 7B |
 |---|---|---|---|
 | Where it runs | Google | OpenAI / Anthropic | Your computer (Ollama) |
 | Free tier for students | Yes, with limits | Not for the API in the same way | No cost per call |

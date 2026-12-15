@@ -7,7 +7,7 @@ import { getResult, getResultList } from "@/lib/api";
 
 // Every number on this page comes from a file in results/clinical/. Nothing is typed in here.
 
-const MODEL_NAMES = { gemini: "Gemini", llama: "Llama 3.2 (local)", qwen: "Qwen 2.5 Coder (local)" };
+const MODEL_NAMES = { gemini: "Gemini", llama: "Llama 3.1 8B (local)", qwen: "Qwen 2.5 Coder 7B (local)" };
 const share = (w) => (w && w.n ? `${w.k}/${w.n} (${w.pct}%)` : "not measured");
 const interval = (w) => (w && w.n ? `${w.low} to ${w.high}%` : "");
 

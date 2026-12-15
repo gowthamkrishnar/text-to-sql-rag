@@ -39,6 +39,16 @@ def questions(split: str, n: int) -> List[Dict[str, Any]]:
     return items[:n] if n else items
 
 
+def extra_repairs(records: List[Dict[str, Any]]) -> Dict[str, int]:
+    from app.core.config import settings
+
+    more = [r for r in records if r["repairs"] > settings.LC_MAX_REPAIRS]
+    answered = [r for r in more if r["decision"] == "allowed"]
+    return {"questions": len(more), "became_right": sum(r["strict"] for r in answered),
+            "became_wrong": sum(not r["strict"] for r in answered), "declined": sum(r["decision"] == "refused" for r in more),
+            "still_failed": sum(r["decision"] == "error" for r in more)}
+
+
 def score(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     ans = [r for r in records if r["answerable"]]
     un = [r for r in records if not r["answerable"]]
@@ -60,6 +70,9 @@ def score(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         "input_tokens": spread([r["input_tokens"] for r in records]),
         "output_tokens": spread([r["output_tokens"] for r in records]),
         "runs_with_repair": wilson(sum(r["repairs"] > 0 for r in records), total),
+        # What the extra attempts of local models (more than LC_MAX_REPAIRS) changed: without them all of these were errors
+        "extra_repairs": extra_repairs(records),
+        "unanswerable_failed_not_declined": sum(r["decision"] == "error" for r in un),
         "table_recall_all_gold_tables": wilson(sum(r["all_tables"] for r in ans), len(ans)),
     }
 

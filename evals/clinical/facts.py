@@ -30,7 +30,7 @@ def main() -> None:
         "`backend/app/data/clinical/*_schema.json`", "\"36 clinical tables in two schemas: de-identified hospital data and synthetic clinic data.\"")
 
     for model, name in (("Gemini, default embeddings", "ehrsql_test_gemini"), ("Gemini, local embeddings", "ehrsql_test_gemini_hf-e5"),
-                        ("Llama 3.2", "ehrsql_test_llama"), ("Qwen 2.5 Coder 7B", "ehrsql_test_qwen")):
+                        ("Llama 3.1 8B", "ehrsql_test_llama"), ("Qwen 2.5 Coder 7B", "ehrsql_test_qwen")):
         d = common.load(name)
         s = d["summary"] if d else {}
         part = "" if not d or d["meta"].get("complete") else f" [first {s['n']} questions]"

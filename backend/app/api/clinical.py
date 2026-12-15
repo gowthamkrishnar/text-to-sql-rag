@@ -33,7 +33,7 @@ router = APIRouter(prefix="/clinical", tags=["Clinical mode"])
 
 MODELS = [
     {"id": "gemini", "label": "Gemini (cloud)", "local": False},
-    {"id": "ollama:llama3.2", "label": "Llama 3.2 (local)", "local": True},
+    {"id": "ollama:llama3.1:8b", "label": "Llama 3.1 8B (local)", "local": True},
     {"id": "ollama:qwen2.5-coder:7b", "label": "Qwen 2.5 Coder 7B (local)", "local": True},
 ]
 

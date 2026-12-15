@@ -14,7 +14,7 @@ security: every query is checked afterwards by deterministic code (sql_validator
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
@@ -105,8 +105,19 @@ def schema_for_prompt(schema: Dict[str, Dict[str, Any]], tables: List[str],
     return format_schema_ddl(trimmed, list(trimmed), include_keys)
 
 
-def repair_feedback(failed_sql: str, error: str) -> str:
-    """Extra text for the human message when the previous attempt failed (used by the repair_sql node)."""
+def repair_feedback(failed_sql: str, error: str, earlier: Sequence[str] = ()) -> str:
+    """
+    Extra text for the human message when the previous attempt failed (used by the repair_sql node).
+    `earlier`: SQL of the attempts before that one. From the third repair on they are listed, because at temperature 0 a
+    model that forgets them gives the same broken query again.
+    """
+    if not failed_sql.strip():
+        return ("\n\nYour previous answer could not be used.\n"
+                f"Error: {(error or '').strip()[:600]}\n"
+                "Return one SQL query, or say that the question is not answerable with these tables.")
+    if len(earlier) >= 2:
+        tried = "\n".join(f"- {' '.join(sql.split())[:700]}" for sql in dict.fromkeys(earlier) if sql.strip())
+        return repair_feedback(failed_sql, error) + f"\nThese also failed, so write a different query:\n{tried}"
     return ("\n\nYour previous query for this question failed.\n"
             f"Previous SQL:\n{failed_sql.strip()}\n"
             f"Error: {(error or '').strip()[:600]}\n"

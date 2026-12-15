@@ -9,7 +9,7 @@ from typing import Dict, Optional
 
 from app.core.config import settings
 from app.lc.graph import GraphDeps, build_graph
-from app.lc.models import current_provider
+from app.lc.models import current_provider, max_repairs
 
 _graphs: Dict[str, object] = {}
 _lock = threading.Lock()
@@ -27,7 +27,7 @@ def make_deps(provider: Optional[str] = None, audit=True) -> GraphDeps:
         # RBAC layer 3: the existing executor runs on the read-only login with timeout and row cap
         execute=lambda sql: executor_service.execute_query(sql),
         audit=get_audit_log() if audit else None,
-        max_repairs=settings.LC_MAX_REPAIRS,
+        max_repairs=max_repairs(name),
         write_dialect="sqlite" if reader_engine.dialect.name == "sqlite" else "postgres",
         table_k=settings.LC_TABLE_TOP_K,
         example_k=settings.LC_EXAMPLE_TOP_K,

@@ -14,7 +14,7 @@ from evals.clinical import common
 from evals.clinical.stats import paired
 
 MISSING = "NOT MEASURED"
-LABEL = {"gemini": "Gemini 3.5 Flash-Lite", "llama": "Llama 3.2 (local)", "qwen": "Qwen 2.5 Coder 7B (local)"}
+LABEL = {"gemini": "Gemini 3.5 Flash-Lite", "llama": "Llama 3.1 8B (local)", "qwen": "Qwen 2.5 Coder 7B (local)"}
 
 
 def w(x: Optional[Dict[str, Any]]) -> str:
@@ -63,6 +63,13 @@ def ehrsql_part(L: List[str]) -> Dict[str, Dict]:
         s = d["summary"]
         L.append(f"| {k} | {num((s['latency_ms']['median'] or 0) / 1000, ' s', 1)} | {num((s['latency_ms']['p95'] or 0) / 1000, ' s', 1)} | "
                  f"{num(s['input_tokens']['median'])} | {num(s['output_tokens']['median'])} | {w(s['runs_with_repair'])} |")
+    for k, d in found.items():
+        x, failed = d["summary"].get("extra_repairs"), d["summary"].get("unanswerable_failed_not_declined")
+        if x and str(d["meta"]["model"]).startswith("ollama"):
+            L += ["", f"{k}: local models may repair a failed query 4 times instead of 2. {x['questions']} questions needed more than 2 "
+                  f"repairs: {x['became_right']} became right, {x['became_wrong']} became a wrong answer, {x['declined']} were declined, "
+                  f"{x['still_failed']} still failed. Of the unanswerable questions counted as declined, {failed} ended in an error, "
+                  "not in a clear \"cannot answer\"."]
     L += ["", "What it means: *strict accuracy* is the share of answerable questions where our query returned exactly the same table as the "
           "reference query. *Declined unanswerable* is how often the system said \"this data cannot answer that\" when that was right; "
           "in a clinic a confident wrong answer is worse than no answer.", ""]

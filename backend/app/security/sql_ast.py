@@ -11,13 +11,17 @@ from typing import Set
 
 import sqlglot
 from sqlglot import exp
+from sqlglot.errors import ParseError, TokenError
 
 DIALECT = "postgres"
 
 
 def parse(sql: str, dialect: str = DIALECT) -> exp.Expression:
     """Parse exactly one statement. Raises sqlglot.errors.ParseError (or ValueError for 0 / 2+ statements)."""
-    statements = [s for s in sqlglot.parse(sql.strip().rstrip(";"), read=dialect) if s is not None]
+    try:
+        statements = [s for s in sqlglot.parse(sql.strip().rstrip(";"), read=dialect) if s is not None]
+    except TokenError as exc:  # e.g. a quote that is never closed; sqlglot does not count this as a ParseError
+        raise ParseError(str(exc)) from exc
     if len(statements) != 1:
         raise ValueError(f"expected one SQL statement, found {len(statements)}")
     return statements[0]

@@ -26,7 +26,11 @@ if ! loaded synthea.care_team; then
 fi
 
 echo "== 3/4 Backend and dashboard"
-docker compose up -d --build backend frontend
+# Building checks Docker Hub for the base images, which fails without internet. The images from the last build still work.
+if ! docker compose build backend frontend; then
+  echo "Could not build (no internet?). Starting with the images from the last successful build."
+fi
+docker compose up -d --no-build backend frontend
 echo -n "Waiting for the backend"
 for _ in $(seq 60); do curl -sf http://localhost:8000/clinical/info >/dev/null && break; echo -n "."; sleep 2; done; echo
 

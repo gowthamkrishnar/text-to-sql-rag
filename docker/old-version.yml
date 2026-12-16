@@ -1,0 +1,21 @@
+# Changes to the OLD version's docker-compose.yml, so that it can run next to the current app (scripts/old_version.sh).
+# Other container names, other ports, its own database. "!override" replaces a list instead of adding to it.
+services:
+  postgres:
+    container_name: text2sql-old-postgres
+    restart: "no"
+    ports: !override []
+
+  backend:
+    container_name: text2sql-old-backend
+    restart: "no"
+    environment:
+      CORS_ORIGINS: '["http://localhost:3200"]'
+    ports: !override
+      - "127.0.0.1:8200:8000"
+
+  frontend:
+    container_name: text2sql-old-frontend
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:3200:3000"

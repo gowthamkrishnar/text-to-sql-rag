@@ -188,8 +188,3 @@ def get_clinical_policy(dataset: str, role: str) -> Optional[Policy]:
     if _clinical_cache is None:
         _clinical_cache = load_clinical_policies()
     return _clinical_cache.get(dataset, {}).get(role)
-
-
-def reset_cache() -> None:
-    global _cache, _clinical_cache
-    _cache = _clinical_cache = None

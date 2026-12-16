@@ -12,9 +12,7 @@ while expanding the table to 100+ fully-qualified student records.
 
 import os
 import random
-import re
 import sqlite3
-import sys
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SPIDER_DIR = os.path.join(PROJECT_ROOT, "datasets", "spider")

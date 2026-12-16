@@ -6,7 +6,7 @@ batching, retry/backoff on rate limits, and a small LRU cache for query vectors.
 Vectors come back L2-normalised, so cosine similarity is just a dot product.
 
 The rest of the RAG code only depends on the tiny `Embedder` interface below, so
-tests (and offline runs) can swap in a fake embedder with `set_embedder()`.
+tests (and offline runs) can pass in a fake embedder.
 """
 from __future__ import annotations
 
@@ -151,16 +151,10 @@ class GeminiEmbedder(Embedder):
 
 
 # ---------------------------------------------------------------------------
-# Process-wide embedder (lazy; overridable for tests / scripts)
+# Process-wide embedder (created on first use)
 # ---------------------------------------------------------------------------
 _embedder: Optional[Embedder] = None
 _embedder_lock = threading.Lock()
-
-
-def set_embedder(embedder: Optional[Embedder]) -> None:
-    global _embedder
-    with _embedder_lock:
-        _embedder = embedder
 
 
 def get_embedder() -> Embedder:

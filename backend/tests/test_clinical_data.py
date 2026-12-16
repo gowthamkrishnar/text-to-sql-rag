@@ -1,6 +1,5 @@
 """Clinical datasets: no PHI in prompts, no test question among the examples, API behaviour."""
 import json
-import os
 import re
 import sys
 from pathlib import Path

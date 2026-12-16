@@ -250,11 +250,6 @@ def get_retriever(provider: str, schema: Dict[str, Dict[str, Any]]) -> LangChain
         return r
 
 
-def reset_retrievers() -> None:
-    with _retrievers_lock:
-        _retrievers.clear()
-
-
 def format_examples_for_prompt(examples: Sequence[Dict[str, Any]]) -> str:
     if not examples:
         return "(no solved examples available for the tables you may use)"

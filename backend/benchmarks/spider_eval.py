@@ -43,7 +43,7 @@ import re
 import sys
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import requests
 
@@ -274,11 +274,6 @@ SPIDER_ADAPTED_DATASET = [
 # ---------------------------------------------------------------------------
 # Spider Exact Set Match (EM) — clause-level structural comparison
 # ---------------------------------------------------------------------------
-SQL_CLAUSE_KEYWORDS = [
-    "select", "from", "where", "group by", "order by",
-    "having", "limit", "join", "on", "as"
-]
-
 def _extract_clauses(sql: str) -> Dict[str, str]:
     """
     Splits a normalised SQL string into clause segments for structural comparison.

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, Response
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
@@ -12,7 +12,6 @@ from app.services.export_service import export_service
 from app.services.benchmark_service import benchmark_service
 from app.services.rag_eval_service import rag_eval_service
 from app.services.confidence import assess_confidence
-from app.services.sql_validator import sanitize_and_validate_sql, SQLValidationError
 from app.db.session import inspect_db_schema, engine
 from app.core.config import settings
 from sqlalchemy import text

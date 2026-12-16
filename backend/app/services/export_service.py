@@ -24,7 +24,7 @@ class ExportService:
     @staticmethod
     def export_to_pdf(columns: List[str], rows: List[Dict[str, Any]], sql_query: str) -> io.BytesIO:
         from reportlab.lib.pagesizes import letter
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.lib import colors
 

@@ -5,7 +5,6 @@ import threading
 import logging
 from datetime import datetime
 from typing import Dict, Any, Optional, List
-import requests
 
 from app.db.session import engine
 from app.services import query_cost

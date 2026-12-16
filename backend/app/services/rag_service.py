@@ -25,7 +25,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from app.services import prompt_builder
 from app.services.embedding_service import Embedder, get_embedder
@@ -377,9 +377,3 @@ def get_runtime() -> RagRuntime:
         if _runtime is None:
             _runtime = RagRuntime(RagConfig.from_settings())
         return _runtime
-
-
-def set_runtime(runtime: Optional[RagRuntime]) -> None:
-    global _runtime
-    with _runtime_lock:
-        _runtime = runtime

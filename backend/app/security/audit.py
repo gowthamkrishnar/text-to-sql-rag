@@ -108,9 +108,3 @@ def get_audit_log() -> AuditLog:
 
             _log = AuditLog(settings.AUDIT_DB_PATH)
         return _log
-
-
-def set_audit_log(log: Optional[AuditLog]) -> None:
-    global _log
-    with _log_lock:
-        _log = log

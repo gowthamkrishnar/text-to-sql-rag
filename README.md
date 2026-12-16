@@ -71,6 +71,24 @@ dashboard's Evaluation page reads the same files. Anything without a result file
 bash scripts/run_clinical_evals.sh gemini
 ```
 
+**Screenshots** (Synthea: every patient is simulated; new pictures: `node scripts/take_screenshots.mjs`)
+
+A clinician asks for names, SSN and birth date. Only the own patients come back, and the SSN is masked:
+
+![Clinician: eight patients, SSN column masked](docs/images/clinical_masked.png)
+
+A researcher asks the same question. The model was never shown the SSN column, so it declines:
+
+![Researcher: the question is declined](docs/images/clinical_refused.png)
+
+A clinical average with its SQL, the time of every step and the tables that were found:
+
+![Average HbA1c with SQL, pipeline steps and tables](docs/images/clinical_clinician.png)
+
+The Evaluation page:
+
+![Accuracy, role and security results per model](docs/images/evaluation.png)
+
 **Documents**
 
 | To understand | Read |

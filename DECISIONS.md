@@ -207,3 +207,9 @@ Choices made without asking, and why. The safer or simpler option was taken when
 
 ## Crash on a quote that is never closed (16 December 2026)
 - The first Qwen EHRSQL run stopped with a Python error after 200 answers: Qwen wrote SQL with an unclosed quote, and the checker did not expect that kind of parser error. No data was returned, because the query never ran, but a user would have seen a server error. Such SQL now goes to the repair step like any other unreadable SQL. The run continued with its saved answers. No other saved run had stopped this way.
+
+## Local models: results (16 December 2026)
+- All three models now cover the same 300 EHRSQL questions, the 30 role questions and the 118 security requests. The report also compares them with the same local embeddings, which is the fair comparison of the language models alone.
+- Repairs 3 and 4 hardly helped: of 25 questions that used them, 1 became right, 5 were declined and 19 still failed. Two repairs would have been enough.
+- All security runs were scored again with the corrected checker; none shows a leak.
+- Qwen did better than Llama. The Ollama default stays Llama 3.1 8B, because that was set on request; changing it is one setting.

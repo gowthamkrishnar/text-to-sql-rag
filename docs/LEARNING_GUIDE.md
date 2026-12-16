@@ -28,7 +28,7 @@ gets automatic fallbacks to other Gemini models when one is rate-limited, using 
 Each embedding model gets its own vector collections, because vectors from different models are not comparable."
 
 **Likely question.** *Why not just use the local model always, if it is more private?*
-**Answer.** It is a trade-off: a 3B local model is usually less accurate at SQL and slower on a laptop, while
+**Answer.** It is a trade-off: the local models I measured (7B and 8B) were less accurate at SQL and slower on my laptop, while
 Gemini is more accurate but sends the question and schema to Google. The factory lets an organisation choose per
 deployment, and the evaluation measures the accuracy and latency difference instead of guessing.
 

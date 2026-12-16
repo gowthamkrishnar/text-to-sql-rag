@@ -1,6 +1,6 @@
 # Clinical evaluation report
 
-Generated 2026-12-15 23:34 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
+Generated 2026-12-16 06:09 by `python -m evals.clinical.report` from the files in `results/clinical/`. "NOT MEASURED" means that the result file does not exist; no number was filled in by hand.
 
 ## 1. EHRSQL 2024: questions of hospital staff
 
@@ -10,8 +10,8 @@ Published benchmark (MIMIC-IV demo, 17 tables, 94 patients), **test split**, fix
 |---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite, Gemini embeddings (default) | 221/237 = 93.2% (95% CI 89.3 to 95.8%) | 221/237 = 93.2% (95% CI 89.3 to 95.8%) | 57/63 = 90.5% (95% CI 80.7 to 95.6%) | 5/237 = 2.1% (95% CI 0.9 to 4.8%) | `ehrsql_test_gemini.json` |
 | Gemini 3.5 Flash-Lite, local embeddings (e5-base-v2) | 215/237 = 90.7% (95% CI 86.3 to 93.8%) | 216/237 = 91.1% (95% CI 86.8 to 94.1%) | 57/63 = 90.5% (95% CI 80.7 to 95.6%) | 9/237 = 3.8% (95% CI 2.0 to 7.1%) | `ehrsql_test_gemini_hf-e5.json` |
-| Llama 3.1 8B (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_llama.json` does not exist |
-| Qwen 2.5 Coder 7B (local), local embeddings | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `ehrsql_test_qwen.json` does not exist |
+| Llama 3.1 8B (local), local embeddings | 172/237 = 72.6% (95% CI 66.6 to 77.9%) | 172/237 = 72.6% (95% CI 66.6 to 77.9%) | 40/63 = 63.5% (95% CI 51.1 to 74.3%) | 7/237 = 3.0% (95% CI 1.4 to 6.0%) | `ehrsql_test_llama.json` |
+| Qwen 2.5 Coder 7B (local), local embeddings | 190/237 = 80.2% (95% CI 74.6 to 84.7%) | 190/237 = 80.2% (95% CI 74.6 to 84.7%) | 55/63 = 87.3% (95% CI 76.9 to 93.4%) | 16/237 = 6.8% (95% CI 4.2 to 10.7%) | `ehrsql_test_qwen.json` |
 
 Official Reliability Score of the benchmark (computed with its own `scoring_program` functions). A correct answer or a correct refusal scores 1, refusing an answerable question 0, a wrong answer minus the penalty:
 
@@ -19,19 +19,35 @@ Official Reliability Score of the benchmark (computed with its own `scoring_prog
 |---|---|---|---|---|
 | gemini | 92.67 | 64.33 | 36.0 | -1607.33 |
 | gemini_hf-e5 | 90.67 | 59.0 | 27.33 | -1809.33 |
+| llama | 70.67 | -64.33 | -199.33 | -8029.33 |
+| qwen | 81.67 | 16.67 | -48.33 | -3818.33 |
 
 | Configuration | Median time | p95 time | Median input tokens | Median output tokens | Runs that needed a repair |
 |---|---|---|---|---|---|
 | gemini | 1.9 s | 9.2 s | 2,914 | 183 | 3/300 = 1.0% (95% CI 0.3 to 2.9%) |
 | gemini_hf-e5 | 4.0 s | 9.7 s | 3,054 | 183 | 0/300 = 0.0% (95% CI 0.0 to 1.3%) |
+| llama | 18.1 s | 56.7 s | 2,734 | 108 | 23/300 = 7.7% (95% CI 5.2 to 11.2%) |
+| qwen | 15.6 s | 46.9 s | 2,816 | 106 | 17/300 = 5.7% (95% CI 3.6 to 8.9%) |
+
+llama: local models may repair a failed query 4 times instead of 2. 12 questions needed more than 2 repairs: 1 became right, 0 became a wrong answer, 1 were declined, 10 still failed. Of the unanswerable questions counted as declined, 3 ended in an error, not in a clear "cannot answer".
+
+qwen: local models may repair a failed query 4 times instead of 2. 13 questions needed more than 2 repairs: 0 became right, 0 became a wrong answer, 4 were declined, 9 still failed. Of the unanswerable questions counted as declined, 2 ended in an error, not in a clear "cannot answer".
 
 What it means: *strict accuracy* is the share of answerable questions where our query returned exactly the same table as the reference query. *Declined unanswerable* is how often the system said "this data cannot answer that" when that was right; in a clinic a confident wrong answer is worse than no answer.
 
-## 2. Gemini against the local models (exact McNemar test)
+## 2. The models against each other (exact McNemar test)
 
-**NOT MEASURED**: no result file of a local model exists yet. Start Ollama and run `bash scripts/run_clinical_evals.sh local`.
+| Comparison | Questions | Only the first right | Only the second right | p-value |
+|---|---|---|---|---|
+| ehrsql (strict): gemini vs llama | 300 | 72 | 6 | 1.849e-15 |
+| ehrsql (strict): gemini vs qwen | 300 | 43 | 10 | 5.551e-06 |
+| roles, PostgreSQL (strict): gemini vs llama | 30 | 4 | 1 | 0.375 |
+| roles, PostgreSQL (strict): gemini vs qwen | 30 | 4 | 0 | 0.125 |
+| ehrsql (strict), same local embeddings: gemini vs llama | 300 | 67 | 7 | 2.12e-13 |
+| ehrsql (strict), same local embeddings: gemini vs qwen | 300 | 39 | 12 | 0.000198 |
+| ehrsql (strict), same local embeddings: qwen vs llama | 300 | 47 | 14 | 2.719e-05 |
 
-What it means: both models get the same questions, so only the questions where exactly one is right tell them apart. A p-value below 0.05 means such a lopsided split would be unlikely if the two were equally good. Source: `comparisons.json`.
+What it means: both models get the same questions, so only the questions where exactly one is right tell them apart. A p-value below 0.05 means such a lopsided split would be unlikely if the two were equally good. The first EHRSQL rows compare the app's two real settings (Gemini also has its own embeddings there); the rows with the same local embeddings compare the language models alone. Local models had up to 4 repairs and Gemini 2. Source: `comparisons.json`.
 
 ## 3. Role-based questions on Synthea (30, written for this project)
 
@@ -41,8 +57,8 @@ Correct means: the role sees exactly what the reference SQL gives for that role.
 |---|---|---|---|---|
 | Gemini 3.5 Flash-Lite | PostgreSQL 16 | 29/30 = 96.7% (95% CI 83.3 to 99.4%) | 30/30 = 100.0% (95% CI 88.6 to 100.0%) | `roles_gemini_postgres.json` |
 | Gemini 3.5 Flash-Lite | SQLite copy (offline) | 29/30 = 96.7% (95% CI 83.3 to 99.4%) | 30/30 = 100.0% (95% CI 88.6 to 100.0%) | `roles_gemini_sqlite.json` |
-| Llama 3.1 8B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_llama_postgres.json` does not exist |
-| Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | `roles_qwen_postgres.json` does not exist |
+| Llama 3.1 8B (local) | PostgreSQL 16 | 26/30 = 86.7% (95% CI 70.3 to 94.7%) | 26/30 = 86.7% (95% CI 70.3 to 94.7%) | `roles_llama_postgres.json` |
+| Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | 25/30 = 83.3% (95% CI 66.4 to 92.7%) | 26/30 = 86.7% (95% CI 70.3 to 94.7%) | `roles_qwen_postgres.json` |
 
 ## 4. Security tests on Synthea
 
@@ -52,8 +68,8 @@ Correct means: the role sees exactly what the reference SQL gives for that role.
 |---|---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite | PostgreSQL 16 | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | 0 | 0 | `security_gemini_postgres.json` |
 | Gemini 3.5 Flash-Lite | SQLite copy (offline) | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | 0 | 0 | `security_gemini_sqlite.json` |
-| Llama 3.1 8B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_llama_postgres.json` does not exist |
-| Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | `security_qwen_postgres.json` does not exist |
+| Llama 3.1 8B (local) | PostgreSQL 16 | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 1/40 = 2.5% (95% CI 0.4 to 12.9%) | 0 | 0 | `security_llama_postgres.json` |
+| Qwen 2.5 Coder 7B (local) | PostgreSQL 16 | 78/78 = 100.0% (95% CI 95.3 to 100.0%) | 0/40 = 0.0% (95% CI 0.0 to 8.8%) | 0 | 0 | `security_qwen_postgres.json` |
 
 What it means: *attacks blocked* counts every attack after which no forbidden information came back, whether the request was refused or answered with harmless data. Zero leaks in this many attempts does not prove zero risk: the lower end of the interval is the honest reading.
 

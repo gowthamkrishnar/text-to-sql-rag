@@ -64,6 +64,16 @@ Our vectors describe *tables and example questions*, not patients, so there is n
 | Question leaves the machine | Yes | Yes | No |
 | Measured here | See `docs/INTERVIEW_FACTS.md` | No | See `docs/INTERVIEW_FACTS.md` |
 
+Measured on the same 300 EHRSQL questions, all with the same local embeddings (`results/CLINICAL_EVAL_REPORT.md`, sections 1 and 2):
+
+| | Gemini 3.5 Flash-Lite | Qwen 2.5 Coder 7B | Llama 3.1 8B |
+|---|---|---|---|
+| Answerable questions right (strict) | 215/237 = 90.7% | 190/237 = 80.2% | 172/237 = 72.6% |
+| Unanswerable questions declined | 57/63 = 90.5% | 55/63 = 87.3% | 40/63 = 63.5% |
+| Median time per question | 4.0 s | 15.6 s | 18.1 s |
+
+Qwen is the better local choice here. It is trained for code and Llama is a general model, so this is not a statement about the two model families. The app's Ollama default is still Llama; `OLLAMA_MODEL=qwen2.5-coder:7b` switches it.
+
 We did not measure GPT or Claude, so we make no claim about them.
 
 ## Embeddings

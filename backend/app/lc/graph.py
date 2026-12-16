@@ -30,7 +30,7 @@ import logging
 import operator
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Annotated, Any, Callable, Dict, List, Optional, TypedDict
 
 from langgraph.errors import NodeError
@@ -129,7 +129,6 @@ class GraphDeps:
     dataset: Optional[Any] = None                            # app.clinical.datasets.Dataset
     read_dialect: str = "postgres"                           # dialect the model is asked to write
     db_schema: str = "public"                                # schema name a query may write in front of a table
-    _lazy: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def dialect_label(self) -> str:

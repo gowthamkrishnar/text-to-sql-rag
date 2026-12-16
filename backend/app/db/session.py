@@ -3,7 +3,6 @@ import re
 import time
 import logging
 from sqlalchemy import create_engine, inspect, text
-from sqlalchemy.orm import sessionmaker, Session
 from app.core.config import settings
 from app.services.prompt_builder import format_schema_ddl
 from app.services.schema_hints import annotate_schema, collect_value_hints, load_descriptions
@@ -110,15 +109,6 @@ def initialize_reader_engine(main_engine):
 
 engine = initialize_engine()
 reader_engine = initialize_reader_engine(engine)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 def inspect_db_schema() -> dict:

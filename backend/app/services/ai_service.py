@@ -1,8 +1,7 @@
 import os
 import re
 import logging
-import requests
-from typing import Tuple, Dict, Any, Optional
+from typing import Dict, Any, Optional
 from app.db.session import format_schema_for_prompt, get_prompt_schema
 from app.core.config import settings
 from app.services.llm_client import call_gemini, LLMError, DEFAULT_MODELS

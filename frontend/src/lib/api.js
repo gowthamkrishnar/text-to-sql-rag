@@ -29,7 +29,6 @@ export const getClinicalInfo = () => get("/clinical/info");
 export const getClinicalSchema = (dataset) => get(`/clinical/schema/${dataset}`);
 export const getResultList = () => get("/clinical/results");
 export const getResult = (name) => get(`/clinical/results/${name}`);
-export const resultUrl = (name) => `${SERVER}/clinical/results/${name}`;
 
 // The backend decides the role. In demo mode we only tell it WHICH demo user is asking; without demo mode it wants an API key.
 export function askClinical({ question, dataset, model, username, apiKey }) {
@@ -38,7 +37,6 @@ export function askClinical({ question, dataset, model, username, apiKey }) {
 }
 
 // ---- university / shop demo (the original application) -----------------------------------------------------
-export const getHealth = () => get("/api/health");
 export const getSchema = () => get("/api/schema");
 export const getHistory = () => get("/api/history");
 export const getBenchmarks = () => get("/api/benchmarks");

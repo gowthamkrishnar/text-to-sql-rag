@@ -27,7 +27,7 @@ import shutil
 import sys
 import tempfile
 from collections import defaultdict
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 import numpy as np
 

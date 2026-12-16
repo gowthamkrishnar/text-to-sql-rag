@@ -40,7 +40,7 @@ authorize ──► retrieve ──► generate ──► validate ──► exe
                examples     may say      functions,    groups < 10
                only         "cannot      group sizes   removed
                             answer"         │  ▲
-                                            ▼  │ broken SQL: repaired, at most twice
+                                            ▼  │ broken SQL: repaired, at most twice (local models: 4 times)
                                         forbidden SQL: refused, never retried
 ```
 

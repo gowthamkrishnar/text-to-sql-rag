@@ -78,24 +78,34 @@ def ehrsql_part(L: List[str]) -> Dict[str, Dict]:
 
 def comparisons(L: List[str]) -> None:
     out: Dict[str, Any] = {}
+
+    def right(r: Dict[str, Any]) -> bool:
+        return r["strict"] if r.get("answerable", True) else r["abstained"]
+
+    def add(label: str, first: Optional[Dict[str, Any]], second: Optional[Dict[str, Any]]) -> None:
+        if first and second:
+            out[label] = paired({r["id"]: right(r) for r in first["cases"]}, {r["id"]: right(r) for r in second["cases"]})
+
     sets = {"ehrsql (strict)": "ehrsql_test_{}", "roles, PostgreSQL (strict)": "roles_{}_postgres", "roles, SQLite copy (strict)": "roles_{}_sqlite"}
     for label, pattern in sets.items():
         base = common.load(pattern.format("gemini")) or (common.load("ehrsql_test_gemini_hf-e5") if "ehrsql" in pattern else None)
         for other in ("llama", "qwen"):
-            d = common.load(pattern.format(other))
-            if base and d:
-                right = lambda r: r["strict"] if r.get("answerable", True) else r["abstained"]  # noqa: E731
-                out[f"{label}: gemini vs {other}"] = paired({r["id"]: right(r) for r in base["cases"]},
-                                                            {r["id"]: right(r) for r in d["cases"]})
+            add(f"{label}: gemini vs {other}", base, common.load(pattern.format(other)))
+    # Like for like: every model gets the same local embeddings, so only the language model differs
+    local = {m: common.load(f"ehrsql_test_{m}") for m in ("gemini_hf-e5", "llama", "qwen")}
+    for first, second in (("gemini_hf-e5", "llama"), ("gemini_hf-e5", "qwen"), ("qwen", "llama")):
+        add(f"ehrsql (strict), same local embeddings: {first.partition('_')[0]} vs {second}", local[first], local[second])
     common.save("comparisons", {"meta": common.meta(test="exact McNemar, two-sided"), "pairs": out})
-    L += ["## 2. Gemini against the local models (exact McNemar test)", ""]
+    L += ["## 2. The models against each other (exact McNemar test)", ""]
     if not out:
         L += [f"**{MISSING}**: no result file of a local model exists yet. Start Ollama and run `bash scripts/run_clinical_evals.sh local`.", ""]
     else:
-        L += ["| Comparison | Questions | Only Gemini right | Only the other right | p-value |", "|---|---|---|---|---|"]
+        L += ["| Comparison | Questions | Only the first right | Only the second right | p-value |", "|---|---|---|---|---|"]
         L += [f"| {k} | {p['n']} | {p['only_first_right']} | {p['only_second_right']} | {p['p_value']:.4g} |" for k, p in out.items()] + [""]
     L += ["What it means: both models get the same questions, so only the questions where exactly one is right tell them apart. A p-value "
-          "below 0.05 means such a lopsided split would be unlikely if the two were equally good. Source: `comparisons.json`.", ""]
+          "below 0.05 means such a lopsided split would be unlikely if the two were equally good. The first EHRSQL rows compare the app's two real settings (Gemini also has "
+          "its own embeddings there); the rows with the same local embeddings compare the language models alone. Local models had up to 4 "
+          "repairs and Gemini 2. Source: `comparisons.json`.", ""]
 
 
 def own_sets(L: List[str]) -> None:

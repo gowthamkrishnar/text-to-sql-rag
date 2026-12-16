@@ -1,8 +1,65 @@
 {
  "meta": {
-  "run_at": "2026-12-15T23:34:22",
+  "run_at": "2026-12-16T06:09:14",
   "seed": 2026,
   "test": "exact McNemar, two-sided"
  },
- "pairs": {}
+ "pairs": {
+  "ehrsql (strict): gemini vs llama": {
+   "n": 300,
+   "both_right": 206,
+   "only_first_right": 72,
+   "only_second_right": 6,
+   "both_wrong": 16,
+   "p_value": 1.8493658649069896e-15
+  },
+  "ehrsql (strict): gemini vs qwen": {
+   "n": 300,
+   "both_right": 235,
+   "only_first_right": 43,
+   "only_second_right": 10,
+   "both_wrong": 12,
+   "p_value": 5.550520889130439e-06
+  },
+  "roles, PostgreSQL (strict): gemini vs llama": {
+   "n": 30,
+   "both_right": 25,
+   "only_first_right": 4,
+   "only_second_right": 1,
+   "both_wrong": 0,
+   "p_value": 0.375
+  },
+  "roles, PostgreSQL (strict): gemini vs qwen": {
+   "n": 30,
+   "both_right": 25,
+   "only_first_right": 4,
+   "only_second_right": 0,
+   "both_wrong": 1,
+   "p_value": 0.125
+  },
+  "ehrsql (strict), same local embeddings: gemini vs llama": {
+   "n": 300,
+   "both_right": 205,
+   "only_first_right": 67,
+   "only_second_right": 7,
+   "both_wrong": 21,
+   "p_value": 2.1198660113131958e-13
+  },
+  "ehrsql (strict), same local embeddings: gemini vs qwen": {
+   "n": 300,
+   "both_right": 233,
+   "only_first_right": 39,
+   "only_second_right": 12,
+   "both_wrong": 16,
+   "p_value": 0.0001980394513374506
+  },
+  "ehrsql (strict), same local embeddings: qwen vs llama": {
+   "n": 300,
+   "both_right": 198,
+   "only_first_right": 47,
+   "only_second_right": 14,
+   "both_wrong": 41,
+   "p_value": 2.719187682281854e-05
+  }
+ }
 }

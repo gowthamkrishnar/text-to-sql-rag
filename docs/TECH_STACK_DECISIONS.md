@@ -8,6 +8,7 @@ Each row: what we chose, real alternatives, the trade-off, why, and one sentence
 |---|---|---|---|---|---|
 | **Frontend** | React + Vite | Next.js, Streamlit, Gradio | More work than Streamlit, fewer built-in features than Next.js | A dashboard behind a login needs no server-rendered pages, and the backend exists already | "The page is an app that talks to FastAPI, so a static React build is enough; Next.js would add a second server I don't need." |
 | **Language (frontend)** | JavaScript | TypeScript | No type checks, so mistakes show up later | I can explain every line; tests with recorded answers catch the usual mistakes | "For a larger team I would choose TypeScript; here I chose what I can fully explain." |
+| **Styling** | Plain CSS, one file per component | Tailwind CSS, CSS-in-JS | More files, and names must be chosen with care | No extra tool to learn or install; the rules are standard CSS | "The dashboard is small, so plain CSS with variables for colours and dark mode is enough." |
 | **Backend** | FastAPI | Flask, Django | Younger than Django, no admin pages | Checks request bodies from type hints and documents the API by itself | "Requests are validated before my code runs, and `/docs` is free." |
 | **Database** | PostgreSQL 16 | MySQL, SQLite | Needs a server | Roles, schemas, time limits per query; see below | "MySQL would also work; I use PostgreSQL's schemas, read-only roles and statement timeouts." |
 | **Vector store** | ChromaDB | pgvector, FAISS, Pinecone | One more component than pgvector | Runs inside Python, filters by metadata, needs no server | "My index has about a thousand short texts. That does not need a database extension or a paid service." |
@@ -27,6 +28,8 @@ Each row: what we chose, real alternatives, the trade-off, why, and one sentence
 * **Streamlit / Gradio** build a page from a Python script. Excellent for a demo in an hour. A pipeline timeline, role switcher and own layout get hard quickly.
 
 The project used Next.js before. It ran as a second server, but every page was a client component that called FastAPI, so its main advantage was not used.
+
+The styling used Tailwind CSS before. It was replaced by plain CSS files with the same look (December 2026).
 
 ## Database: PostgreSQL, MySQL or SQLite?
 

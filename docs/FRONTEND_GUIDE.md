@@ -46,7 +46,8 @@ useEffect(() => {
 | `src/components/clinical/` | Panels of the clinical page |
 | `src/components/shared/` | SQL block, results table, chart, export buttons: used on several pages |
 | `src/components/classic/` | Benchmark box of the original demo |
-| `src/components/ui/` | Button, card, badge, form fields, in the style of shadcn/ui |
+| `src/components/ui/` | Button, card, badge, form fields and message box, each with its own CSS file |
+| `src/index.css` | Colours, reset and the few classes that several pages share |
 | `src/lib/api.js` | **Every** call to the backend |
 | `src/lib/utils.js` | `cn` (joins class names), number and time formatting |
 | `src/tests/` | Tests with answers recorded from the real backend |
@@ -81,7 +82,42 @@ Switching the role calls the same function with another user, so the same questi
 
 ## Styling
 
-Tailwind CSS: short class names instead of a separate style sheet. `flex gap-3 rounded-lg border px-4` is a row with gaps, round corners, a border and padding. The colours (`bg-card`, `text-muted-foreground`) are variables at the top of `src/index.css`, once for light and once for dark. The theme button only adds or removes the class `dark` on `<html>`.
+Plain CSS, no framework. There is one global file, and a CSS file next to each component that needs one. The component imports it:
+
+```jsx
+import "./button.css";
+<button className="button button-primary button-md">Ask</button>
+```
+
+```css
+.button { display: inline-flex; gap: 0.5rem; border-radius: 0.375rem; }   /* every button */
+.button-primary { background: var(--primary); }                          /* only this look */
+```
+
+**Class names** start with the name of the part: `.card`, `.card-header`, `.card-title`. Search for a class name to find both its rule and where it is used.
+CSS is global: a class works on every page, whichever file it is written in. Different first words keep the files from disturbing each other.
+
+**Read the files in this order**
+
+| File | What you learn |
+|---|---|
+| `src/index.css` | Variables for colours, dark mode, reset, shared classes |
+| `src/components/ui/button.css` | One base class plus variants and sizes, `:hover`, `:disabled` |
+| `src/components/ui/card.css` | Flexbox: title on the left, buttons on the right |
+| `src/App.css` | The top bar, and how it changes on a phone |
+| `src/components/clinical/RoleSwitcher.css` | Grid, and styling by an attribute: `[aria-checked="true"]` |
+| `src/components/clinical/PipelineTrace.css` | `position: absolute` inside `position: relative`, and a class per status |
+| `src/pages/ClinicalPage.css` | One column on a phone, two on a wide screen |
+
+**Colours** are variables, such as `var(--card)`, at the top of `src/index.css`: once for light and once for dark. The theme button only adds or removes the class
+`dark` on `<html>`.
+
+**Phone first.** The normal rules are for a phone. `@media (min-width: 64rem)` adds rules for wide screens. The three widths used are 40rem (640 px), 48rem (768 px)
+and 64rem (1024 px).
+
+**Units.** `1rem` is 16 px unless the reader chose a larger text size, so `0.5rem` is 8 px.
+
+**Order matters.** When two rules are equally specific, the later one wins. That is why `main.jsx` imports `index.css` first, and each component imports its own CSS last.
 
 ## Try it
 
@@ -89,7 +125,7 @@ Tailwind CSS: short class names instead of a separate style sheet. `flex gap-3 r
 cd frontend && npm install && npm run dev
 ```
 
-Small exercises: change a sentence in `AboutPage.jsx`; add an example question in `ClinicalPage.jsx`; show the number of tokens in the footer of the page (`result.usage.total_tokens`).
+Small exercises: change `--primary` in `index.css` and see what changes everywhere; change a sentence in `AboutPage.jsx`; add an example question in `ClinicalPage.jsx`; show the number of tokens in the footer of the page (`result.usage.total_tokens`).
 
 ```bash
 cd frontend && npm test

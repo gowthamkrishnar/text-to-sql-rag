@@ -11,7 +11,7 @@ example queries that matter for the question instead of the whole schema.
 
 | | |
 |---|---|
-| Frontend | React 19 + Vite in plain JavaScript, Tailwind CSS 4, Recharts |
+| Frontend | React 19 + Vite in plain JavaScript, plain CSS, Recharts |
 | Backend | FastAPI, SQLAlchemy, sqlparse |
 | Databases | PostgreSQL 16 (data and history), ChromaDB (vectors) |
 | Model | Google Gemini (`gemini-flash-lite-latest`, with fallbacks), `gemini-embedding-001` (768-d) |

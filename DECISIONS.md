@@ -149,7 +149,7 @@ Choices made without asking, and why. The safer or simpler option was taken when
 
 ## Frontend
 - Plain React with `useState`, `useEffect` and `fetch`. The page is chosen by the word after `#`, so no router library is needed.
-- shadcn/ui components are files you copy into a project. The few needed here (button, card, badge, fields) are written by hand in that style, without the Radix library, so every line can be read and explained.
+- The few basic components (button, card, badge, fields, message) are written by hand, without a component library, so every line can be read and explained. Styling is plain CSS (see the last section).
 - The original pages became one "University demo" page plus History, Tables and Evaluation; all their functions are kept.
 
 
@@ -213,3 +213,10 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - Repairs 3 and 4 hardly helped: of 25 questions that used them, 1 became right, 5 were declined and 19 still failed. Two repairs would have been enough.
 - All security runs were scored again with the corrected checker; none shows a leak.
 - Qwen did better than Llama. The Ollama default stays Llama 3.1 8B, because that was set on request; changing it is one setting.
+
+## Plain CSS instead of Tailwind (21 December 2026)
+- Requested by the user: the frontend should use only React and plain CSS. The packages `tailwindcss`, `@tailwindcss/vite` and `tailwind-merge` were removed. No package was added, and all others stay, including `clsx` (joins class names) and Recharts.
+- One global file (`index.css`: colours, reset, shared classes) and one CSS file next to each component. No CSS modules: normal class names are easier to follow for a beginner, and the first word of each name says where it belongs.
+- The HTML structure was not changed, so old and new could be compared element by element: 28 page states, at 1280, 800 and 375 pixels, light and dark. Every visible element has the same position, size and colours.
+- Found by that comparison and fixed: a coloured instead of grey border on the selected role, and 4 extra pixels in the message for a missing table search.
+- Older reports (`PROJECT_REPORT.md`, `docs/PROJECT_DOSSIER.md`, `docs/CODEBASE_ANALYSIS.md`, the Review II files) still name Tailwind. They describe the earlier Next.js version and are kept as they were.

@@ -1,6 +1,6 @@
 # PROJECT_REPORT: Text-to-SQL with RAG
 
-Facts only, taken from the repository at commit `1e0f223` on branch `langchain-rbac-upgrade`, plus the working tree on 2026-12-09.
+Facts only, taken from the repository at commit `97231a8` on branch `langchain-rbac-upgrade`, plus the working tree on 2026-12-09.
 
 - Each claim gives the file it comes from.
 - "NOT FOUND" means the repository does not contain the fact.
@@ -341,7 +341,7 @@ Source: `git shortlog -sn --all` and `git log --all --author=<name> --name-only`
 | Gowthamkrishna R | 24 | `frontend/src` (86), `backend/app` (73), `backend/benchmarks` (22), `backend/tests` (14), `docs/paper` (13), `.env.example` (8), `docker-compose.yml` (6), `README.md` (6), `pyrightconfig.json` (5), `DECISIONS.md` (5), `docs/review-reports` (3), `docs/ROADMAP.md` (3) |
 | gowthamkrishnar2026-spec | 1 | `README.md` only (`bef495c` "Initial commit", created on GitHub) |
 
-UNCLEAR: both names appear to be the same person (the second is a GitHub account name). The commits `1e0f223`…`be9d0ee` of 2026-12-08 were written by Claude Code in this session, under the user's git identity.
+UNCLEAR: both names appear to be the same person (the second is a GitHub account name). The commits `97231a8`…`d1e469b` of 2026-12-08 were written by Claude Code in this session, under the user's git identity.
 
 ---
 
@@ -351,20 +351,20 @@ UNCLEAR: both names appear to be the same person (the second is a GitHub account
 
 | Commit | Date | Summary |
 |---|---|---|
-| `1e0f223` | 12-08 | Phase 6: `POST /ask`, `GET /audit`, `GET /health`; Docker audit/config volumes, optional Ollama; README, learning guide, decisions |
-| `67a20a4` | 12-08 | Phase 5: `python -m evals.run_all` (accuracy old vs LangGraph, RBAC suite with oracle, retries, latency) and the results |
-| `25a7aa0` | 12-08 | Phase 3: LangGraph StateGraph pipeline with repair loop (max 2), masking, audit |
-| `37963fd` | 12-08 | Phase 4: RBAC YAML policies, sqlglot checker, row filters, masking, API keys, audit log |
-| `0a6b3d5` | 12-08 | Phase 2: LangChain model factory (Gemini/Ollama), langchain-chroma retriever, structured `SQLAnswer` |
-| `4aaa05f` | 12-08 | Phase 1: `docs/ARCHITECTURE_BEFORE.md`, `DECISIONS.md` |
-| `be9d0ee` | 12-08 | Query efficiency: EXPLAIN cost check, plan on results, VES in benchmarks |
-| `fe3f1a7` | 11-30 | UI: "Console" redesign |
-| `dc60c51` | 11-30 | SQL self-correction, confidence badge, feedback, retrieval fix, CI, accessibility |
-| `b5636fa` | 11-27 | Safe execution: timeout, row cap, read-only role, chart point limit |
-| `7a1fdac` | 10-26 | Merge of `origin/main` |
-| `6aa2636` | 10-26 | GitHub push helper script |
+| `97231a8` | 12-08 | Phase 6: `POST /ask`, `GET /audit`, `GET /health`; Docker audit/config volumes, optional Ollama; README, learning guide, decisions |
+| `2e86f73` | 12-08 | Phase 5: `python -m evals.run_all` (accuracy old vs LangGraph, RBAC suite with oracle, retries, latency) and the results |
+| `f7606a0` | 12-08 | Phase 3: LangGraph StateGraph pipeline with repair loop (max 2), masking, audit |
+| `796fa8f` | 12-08 | Phase 4: RBAC YAML policies, sqlglot checker, row filters, masking, API keys, audit log |
+| `98d77fe` | 12-08 | Phase 2: LangChain model factory (Gemini/Ollama), langchain-chroma retriever, structured `SQLAnswer` |
+| `750704f` | 12-08 | Phase 1: `docs/ARCHITECTURE_BEFORE.md`, `DECISIONS.md` |
+| `d1e469b` | 12-08 | Query efficiency: EXPLAIN cost check, plan on results, VES in benchmarks |
+| `743e530` | 11-30 | UI: "Console" redesign |
+| `eebd848` | 11-30 | SQL self-correction, confidence badge, feedback, retrieval fix, CI, accessibility |
+| `47e1f2b` | 11-27 | Safe execution: timeout, row cap, read-only role, chart point limit |
+| `d05046b` | 10-26 | Merge of `origin/main` |
+| `af395a6` | 10-26 | GitHub push helper script |
 | `bef495c` | 10-26 | Initial commit (GitHub README) |
-| `84594aa` | 10-26 | RAG schema/example retrieval, evaluation suite, IEEE paper, cleanup |
+| `6591323` | 10-26 | RAG schema/example retrieval, evaluation suite, IEEE paper, cleanup |
 | `05fb9a2` | 07-22 | "50 test cases" evaluation report |
 | `c5967c1` | 07-22 | Range-query fix ("between 7 to 9"), UI design system |
 | `21aa63d` | 07-22 | "upgrade AI engine to … DeepSeek-Coder-33B-instruct". UNCLEAR: no DeepSeek code exists in HEAD |
@@ -373,9 +373,9 @@ UNCLEAR: both names appear to be the same person (the second is a GitHub account
 | `50055ac` | 07-22 | pyright config |
 
 **Branches** (`git branch -a -vv`):
-- `langchain-rbac-upgrade` (current) at `1e0f223`. Not pushed: no upstream.
-- `main` at `fe3f1a7`, 2 commits ahead of `origin/main`.
-- `origin/main` at `b5636fa`.
+- `langchain-rbac-upgrade` (current) at `97231a8`. Not pushed: no upstream.
+- `main` at `743e530`, 2 commits ahead of `origin/main`.
+- `origin/main` at `47e1f2b`.
 
 **`langchain-rbac-upgrade`:**
 - *Done:* phases 1–6 as listed above.

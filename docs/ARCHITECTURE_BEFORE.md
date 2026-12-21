@@ -1,6 +1,6 @@
 # Architecture before the LangChain / RBAC upgrade
 
-This describes the pipeline as it was at commit `be9d0ee` (branch `langchain-rbac-upgrade`, before Phase 2).
+This describes the pipeline as it was at commit `d1e469b` (branch `langchain-rbac-upgrade`, before Phase 2).
 This path is still in the code and still runs: `POST /api/query` uses it, and the evaluation in
 `evals/` runs it next to the new LangGraph pipeline so the two can be compared.
 

@@ -1,0 +1,27 @@
+/* The white box around almost everything */
+.card {
+  min-width: 0; /* lets a wide table scroll inside the card instead of stretching the page */
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.card-header-text {
+  min-width: 0;
+}
+.card-title {
+  font-weight: 600;
+}
+.card-note {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}

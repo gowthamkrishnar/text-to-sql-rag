@@ -1,0 +1,52 @@
+/* The box "Original demo database" on the Evaluation page */
+.benchmark-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.benchmark-body {
+  padding: 1rem;
+}
+.benchmark-body > :not(:last-child) {
+  margin-bottom: 1rem;
+}
+
+/* The big numbers: two per row on a phone, five from tablet width on */
+.benchmark-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.benchmark-number {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+
+/* The list of all questions, hidden until you open it */
+.benchmark-summary {
+  font-weight: 500;
+}
+.benchmark-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.benchmark-search {
+  max-width: 20rem;
+}
+.benchmark-questions {
+  margin-top: 0.75rem;
+}
+.benchmark-question {
+  padding: 0.5rem 0;
+}
+
+@media (min-width: 48rem) {
+  .benchmark-numbers {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

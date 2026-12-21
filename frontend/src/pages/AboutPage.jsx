@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import "./AboutPage.css";
 
 const STEPS = [
   ["Authorize", "The server looks up the role of the signed-in user. Nothing in the question can change it."],
@@ -18,39 +19,39 @@ const ROLES = [
 
 export default function AboutPage() {
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="about-page">
       <div>
-        <h1 className="text-2xl font-semibold">How it works</h1>
-        <p className="mt-2 text-muted-foreground">
+        <h1 className="page-title">How it works</h1>
+        <p className="page-intro">
           A question in plain English becomes SQL. The language model only writes the query; whether it may run, and what may be shown, is
           decided by ordinary code.
         </p>
       </div>
-      <ol className="space-y-4">
+      <ol>
         {STEPS.map(([name, text], i) => (
-          <li key={name} className="flex gap-4">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent font-medium text-accent-foreground">{i + 1}</span>
+          <li key={name} className="about-step">
+            <span className="about-number">{i + 1}</span>
             <div>
-              <h2 className="font-semibold">{name}</h2>
-              <p className="text-muted-foreground">{text}</p>
+              <h2 className="about-step-name">{name}</h2>
+              <p className="muted-text">{text}</p>
             </div>
           </li>
         ))}
       </ol>
       <section>
-        <h2 className="mb-3 text-lg font-semibold">What each role sees</h2>
+        <h2 className="about-subtitle">What each role sees</h2>
         <Card>
-          <dl className="divide-y">
+          <dl className="divided-list">
             {ROLES.map(([name, text]) => (
-              <div key={name} className="gap-4 px-4 py-3 sm:grid sm:grid-cols-[10rem_1fr]">
-                <dt className="font-medium">{name}</dt>
-                <dd className="text-muted-foreground">{text}</dd>
+              <div key={name} className="about-role">
+                <dt>{name}</dt>
+                <dd className="muted-text">{text}</dd>
               </div>
             ))}
           </dl>
         </Card>
       </section>
-      <p className="text-sm text-muted-foreground">
+      <p className="small-text muted-text">
         Data: Synthea (synthetic patients) and the EHRSQL 2024 database (de-identified MIMIC-IV demo). A student project by Gowthamkrishna R
         and Aakash R, VIT Chennai. Not for clinical use.
       </p>

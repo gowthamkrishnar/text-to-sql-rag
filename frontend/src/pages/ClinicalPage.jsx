@@ -10,6 +10,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { Message } from "@/components/ui/message";
 import { askClinical, getClinicalInfo } from "@/lib/api";
+import "./ClinicalPage.css";
 
 const EXAMPLES = {
   synthea: [
@@ -73,36 +74,36 @@ export default function ClinicalPage() {
   const today = info?.datasets.find((d) => d.name === dataset)?.today;
 
   return (
-    <div className="space-y-5">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold">Ask the clinical data</h1>
-        <p className="mt-1 text-muted-foreground">
+    <div className="stack">
+      <div className="page-header">
+        <h1 className="page-title">Ask the clinical data</h1>
+        <p className="page-intro">
           Same question, different role, different answer. Permissions are checked in code after the model has written its SQL.
         </p>
       </div>
 
       {info?.demo_mode && <RoleSwitcher users={info.users} dataset={dataset} selected={username} onSelect={switchUser} />}
       {info && !info.demo_mode && (
-        <label className="block max-w-md text-sm">
-          <span className="text-muted-foreground">API key (it decides your role)</span>
+        <label className="api-key">
+          <span className="muted-text">API key (it decides your role)</span>
           <Input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
         </label>
       )}
 
-      <Card className="p-4">
+      <Card className="question-card">
         <form
           onSubmit={(event) => {
             event.preventDefault(); // do not reload the page
             ask(question);
           }}
         >
-          <label htmlFor="question" className="sr-only">
+          <label htmlFor="question" className="visually-hidden">
             Question
           </label>
           <Textarea
             id="question"
             rows={2}
-            className="text-lg"
+            className="question-input"
             value={question}
             placeholder="For example: how many of my patients have type 2 diabetes?"
             onChange={(event) => setQuestion(event.target.value)}
@@ -113,7 +114,7 @@ export default function ClinicalPage() {
               }
             }}
           />
-          <div className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="question-options">
             <Select label="Dataset" value={dataset} onChange={(e) => setDataset(e.target.value)}>
               {(info?.datasets || [{ name: "synthea", title: "Synthea", tables: 19 }]).map((d) => (
                 <option key={d.name} value={d.name}>
@@ -129,18 +130,18 @@ export default function ClinicalPage() {
                 </option>
               ))}
             </Select>
-            <Button type="submit" variant="primary" disabled={loading || !question.trim()} className="sm:ml-auto">
-              {loading ? <Loader2 className="animate-spin" /> : <ArrowRight />}
+            <Button type="submit" variant="primary" disabled={loading || !question.trim()} className="ask-button">
+              {loading ? <Loader2 className="spinner" /> : <ArrowRight />}
               {loading ? "Working" : "Ask"}
             </Button>
           </div>
         </form>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="example-list">
           {EXAMPLES[dataset].map((example) => (
             <button
               key={example}
               type="button"
-              className="rounded-md bg-muted px-3 py-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
+              className="example-button"
               onClick={() => {
                 setQuestion(example);
                 ask(example);
@@ -150,7 +151,7 @@ export default function ClinicalPage() {
             </button>
           ))}
         </div>
-        {today && <p className="mt-3 text-xs text-muted-foreground">The data is a fixed snapshot; for it, “today” is {today}.</p>}
+        {today && <p className="snapshot-note tiny-text muted-text">The data is a fixed snapshot; for it, “today” is {today}.</p>}
       </Card>
 
       {problem && (
@@ -161,23 +162,23 @@ export default function ClinicalPage() {
       {loading && <Message>Retrieving tables, writing SQL and checking permissions. A local model can take a minute.</Message>}
 
       {result && (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0 space-y-5">
+        <div className="answer-layout">
+          <div className="answer-column stack">
             <AnswerCard result={result} />
             {result.sql && (
               <Card>
                 <CardHeader title="SQL written by the model" note={result.reasoning} />
                 <SqlBlock sql={result.sql} />
                 {result.executed_sql && result.executed_sql !== result.sql && (
-                  <details className="border-t">
-                    <summary className="px-4 py-3 text-sm font-medium">SQL that really ran, with the rules of this role added</summary>
+                  <details className="executed-sql">
+                    <summary>SQL that really ran, with the rules of this role added</summary>
                     <SqlBlock sql={result.executed_sql} />
                   </details>
                 )}
               </Card>
             )}
           </div>
-          <div className="min-w-0 space-y-5">
+          <div className="answer-column stack">
             <Card>
               <CardHeader title="Pipeline" note={`${result.usage?.total_tokens ?? 0} tokens, ${result.repairs} repairs`} />
               <PipelineTrace result={result} />
@@ -186,7 +187,7 @@ export default function ClinicalPage() {
               <CardHeader title="Tables found" note={`Embeddings: ${result.embedding.replace("hf:", "")}`} />
               <RetrievedTables result={result} />
             </Card>
-            <p className="px-1 text-xs text-muted-foreground">
+            <p className="audit-note tiny-text muted-text">
               Audit record {result.audit_id ?? "not written"} · {result.model}
             </p>
           </div>

@@ -5,6 +5,7 @@ import { ResultsTable } from "@/components/shared/ResultsTable";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Message } from "@/components/ui/message";
+import "./AnswerCard.css";
 
 export function AnswerCard({ result }) {
   if (result.decision === "refused") {
@@ -28,7 +29,7 @@ export function AnswerCard({ result }) {
         <ExportButtons columns={result.columns} rows={result.rows} sql={result.sql} />
       </CardHeader>
       {(result.suppressed || result.masked_columns.length > 0) && (
-        <div className="flex flex-wrap gap-2 border-b px-4 py-2">
+        <div className="answer-badges">
           {result.masked_columns.length > 0 && (
             <Badge>
               <Lock /> masked for this role: {result.masked_columns.join(", ")}

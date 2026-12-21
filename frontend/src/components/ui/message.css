@@ -1,0 +1,28 @@
+/* A coloured box for errors, refusals and empty states */
+.message {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+}
+.message-title {
+  font-weight: 600;
+}
+.message-text {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.message-title + .message-text {
+  margin-top: 0.25rem; /* only when there is a title above */
+}
+
+.message-neutral {
+  background: var(--muted);
+}
+.message-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.message-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}

@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
 import { Message } from "@/components/ui/message";
 import { askClassic, executeSql, getHistory, getRagStatus, sendFeedback } from "@/lib/api";
+import "./ClassicPage.css";
 
 const EXAMPLES = [
   "Show students with a CGPA above 9",
@@ -79,14 +80,14 @@ export default function ClassicPage() {
   const execution = answer?.execution;
   const plan = execution?.plan;
   return (
-    <div className="space-y-5">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold">University and shop demo</h1>
-        <p className="mt-1 text-muted-foreground">
+    <div className="stack">
+      <div className="page-header">
+        <h1 className="page-title">University and shop demo</h1>
+        <p className="page-intro">
           The original pipeline on 11 small tables. No roles here, so clinical tables are out of reach from this page.
         </p>
       </div>
-      <Card className="p-4">
+      <Card className="question-card">
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -94,19 +95,19 @@ export default function ClassicPage() {
           }}
         >
           <Textarea aria-label="Question" rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about students, orders or employees" />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm">
+          <div className="classic-options">
+            <label className="retrieval-choice">
               <input type="checkbox" checked={useRetrieval} onChange={(e) => setUseRetrieval(e.target.checked)} />
               Use retrieval{rag?.available ? ` (${rag.index_project ?? rag.index_total ?? 0} solved examples)` : ""}
             </label>
             <Button type="submit" variant="primary" disabled={loading || !question.trim()}>
-              {loading ? <Loader2 className="animate-spin" /> : <ArrowRight />} Ask
+              {loading ? <Loader2 className="spinner" /> : <ArrowRight />} Ask
             </Button>
           </div>
         </form>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="example-list">
           {EXAMPLES.map((e) => (
-            <button key={e} type="button" onClick={() => ask(e)} className="rounded-md bg-muted px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground">
+            <button key={e} type="button" onClick={() => ask(e)} className="example-button">
               {e}
             </button>
           ))}
@@ -115,12 +116,12 @@ export default function ClassicPage() {
 
       {problem && <Message tone="bad" title="That did not work">{problem}</Message>}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-5">
+      <div className="classic-layout">
+        <div className="classic-answer stack">
           {answer?.blocked && (
             <Message tone="bad" title={`Blocked${answer.blocked_operation ? `: ${answer.blocked_operation}` : ""}`}>
               <p>{answer.security_message || "Only read-only SELECT queries are allowed."}</p>
-              {answer.suggested_safe_sql && <p className="mt-1">A safe query that only shows the affected rows is in the editor below.</p>}
+              {answer.suggested_safe_sql && <p className="safe-query-note">A safe query that only shows the affected rows is in the editor below.</p>}
             </Message>
           )}
           {answer && (
@@ -132,14 +133,14 @@ export default function ClassicPage() {
                   </Badge>
                 )}
               </CardHeader>
-              <div className="p-4">
-                <Textarea aria-label="SQL" rows={5} className="font-mono text-sm" value={sql} onChange={(e) => setSql(e.target.value)} spellCheck={false} />
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="sql-editor">
+                <Textarea aria-label="SQL" rows={5} className="sql-editor-field" value={sql} onChange={(e) => setSql(e.target.value)} spellCheck={false} />
+                <div className="sql-editor-actions">
                   <Button size="sm" onClick={() => runSql(false)} disabled={loading || !sql.trim()}>
                     <Play /> Run SQL
                   </Button>
                   {answer.generated_sql && !answer.blocked && (
-                    <span className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
+                    <span className="rating">
                       {rated ? (
                         "Thanks, saved."
                       ) : (
@@ -157,13 +158,13 @@ export default function ClassicPage() {
                   )}
                 </div>
                 {answer.repair?.repaired && (
-                  <p className="mt-2 text-sm text-muted-foreground">The first SQL failed and was corrected: {answer.repair.original_error}</p>
+                  <p className="repair-note small-text muted-text">The first SQL failed and was corrected: {answer.repair.original_error}</p>
                 )}
                 {answer.rag?.schema?.tables && (
-                  <details className="mt-3 text-sm">
+                  <details className="retrieval-details">
                     <summary>What retrieval sent to the model</summary>
-                    <p className="mt-2">Tables: <span className="font-mono">{answer.rag.schema.tables.join(", ")}</span></p>
-                    <ul className="mt-2 list-disc pl-5 text-muted-foreground">
+                    <p>Tables: <span className="code-text">{answer.rag.schema.tables.join(", ")}</span></p>
+                    <ul>
                       {(answer.rag.examples?.items || []).map((x) => (
                         <li key={x.question}>
                           {x.question} ({Math.round(x.score * 100)}% similar)
@@ -178,7 +179,7 @@ export default function ClassicPage() {
           {execution?.needs_confirmation && (
             <Message tone="warn" title="Not run yet: this query looks very large">
               <p>{execution.error}</p>
-              <Button size="sm" className="mt-2" onClick={() => runSql(true)}>Run it anyway</Button>
+              <Button size="sm" className="run-anyway-button" onClick={() => runSql(true)}>Run it anyway</Button>
             </Message>
           )}
           {execution?.error && !execution.blocked && !execution.needs_confirmation && (
@@ -201,15 +202,15 @@ export default function ClassicPage() {
         </div>
         <Card>
           <CardHeader title="Recent questions" />
-          <ul className="divide-y">
+          <ul className="divided-list">
             {recent.map((item) => (
               <li key={item.id}>
-                <button type="button" className="w-full px-4 py-2 text-left text-sm hover:bg-muted" onClick={() => ask(item.prompt)}>
+                <button type="button" className="recent-question" onClick={() => ask(item.prompt)}>
                   {item.prompt}
                 </button>
               </li>
             ))}
-            {!recent.length && <li className="px-4 py-3 text-sm text-muted-foreground">Nothing asked yet.</li>}
+            {!recent.length && <li className="nothing-asked small-text muted-text">Nothing asked yet.</li>}
           </ul>
         </Card>
       </div>

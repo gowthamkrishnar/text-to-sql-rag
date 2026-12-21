@@ -1,0 +1,36 @@
+/* The panel "Tables found" */
+.found-tables {
+  padding: 1rem;
+}
+.found-tables > :not(:last-child) {
+  margin-bottom: 0.75rem;
+}
+/* The message shown instead of the list when the table search was not available */
+.found-tables-message > :not(:last-child) {
+  margin-bottom: 0.5rem;
+}
+
+.found-table {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.found-table:not(:last-child) {
+  margin-bottom: 0.5rem;
+}
+.found-table-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.found-table-name {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.found-table-score {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

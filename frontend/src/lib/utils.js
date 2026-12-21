@@ -1,9 +1,8 @@
 import { clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
 
-// cn("p-2", isOpen && "bg-muted", "p-4") -> joins class names; the later one wins when two collide (p-4)
+// cn("card", isOpen && "card-open") -> "card card-open", or just "card" when isOpen is false
 export function cn(...classes) {
-  return twMerge(clsx(classes));
+  return clsx(classes);
 }
 
 export function formatValue(value) {

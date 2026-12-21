@@ -1,0 +1,54 @@
+.about-page {
+  max-width: 48rem;
+}
+.about-page > :not(:last-child) {
+  margin-bottom: 2rem;
+}
+.about-page .page-intro {
+  margin-top: 0.5rem;
+}
+
+/* The six numbered steps */
+.about-step {
+  display: flex;
+  gap: 1rem;
+}
+.about-step:not(:last-child) {
+  margin-bottom: 1rem;
+}
+.about-number {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+.about-step-name {
+  font-weight: 600;
+}
+
+.about-subtitle {
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+.about-role {
+  padding: 0.75rem 1rem;
+}
+.about-role dt {
+  font-weight: 500;
+}
+
+/* Role on the left, its description on the right */
+@media (min-width: 40rem) {
+  .about-role {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 1rem;
+  }
+}

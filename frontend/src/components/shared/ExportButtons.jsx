@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { exportRows } from "@/lib/api";
+import "./ExportButtons.css";
 
 // Exports exactly what is on the screen: masked and suppressed values stay masked and suppressed.
 export function ExportButtons({ columns, rows, sql }) {
@@ -17,14 +18,14 @@ export function ExportButtons({ columns, rows, sql }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <Download className="size-4 text-muted-foreground" aria-hidden="true" />
+    <div className="export-buttons">
+      <Download className="export-icon" aria-hidden="true" />
       {["csv", "excel", "pdf"].map((format) => (
         <Button key={format} size="sm" variant="ghost" onClick={() => save(format)}>
           {format === "excel" ? "Excel" : format.toUpperCase()}
         </Button>
       ))}
-      {error && <span className="text-sm text-bad">{error}</span>}
+      {error && <span className="export-error">{error}</span>}
     </div>
   );
 }

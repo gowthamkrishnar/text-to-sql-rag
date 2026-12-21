@@ -1,0 +1,77 @@
+/* The list of pipeline steps. Each step has one extra class: passed, stopped or skipped. */
+.pipeline {
+  padding: 1rem;
+}
+.pipeline-step {
+  display: flex;
+  gap: 0.75rem;
+  position: relative; /* the line below is placed inside this box */
+  padding-bottom: 1rem;
+}
+.pipeline-step:last-child {
+  padding-bottom: 0;
+}
+
+/* The thin line from one circle to the next */
+.pipeline-line {
+  position: absolute;
+  top: 1.75rem;
+  bottom: 0.25rem;
+  left: 0.75rem;
+  width: 1px;
+  background: var(--border);
+}
+
+/* The circle with the icon */
+.pipeline-dot {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+}
+.pipeline-dot svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.passed .pipeline-dot {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.stopped .pipeline-dot {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.skipped .pipeline-dot {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.pipeline-body {
+  flex: 1;
+  min-width: 0;
+}
+.pipeline-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.pipeline-name {
+  font-weight: 500;
+}
+.skipped .pipeline-name {
+  color: var(--muted-foreground);
+}
+.pipeline-time {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums; /* all digits equally wide, so numbers line up */
+  line-height: 1.25rem;
+}
+.pipeline-stopped-text {
+  color: var(--bad);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}

@@ -7,6 +7,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/field";
 import { Message } from "@/components/ui/message";
 import { getBenchmarks, getBenchmarkStatus, getHistoryEval, getRagAblation, runBenchmark, runHistoryEval } from "@/lib/api";
+import "./ClassicBenchmarks.css";
 
 const percent = (x) => (typeof x === "number" ? `${(100 * x).toFixed(1)}%` : "not measured");
 
@@ -63,7 +64,7 @@ export default function ClassicBenchmarks() {
   return (
     <Card>
       <CardHeader title="Original demo database" note="30 questions on the university, shop and HR tables">
-        <span className="flex flex-wrap gap-2">
+        <span className="benchmark-buttons">
           <Button size="sm" disabled={running} onClick={() => start(() => runBenchmark(true))}>
             Run with retrieval
           </Button>
@@ -75,7 +76,7 @@ export default function ClassicBenchmarks() {
           </Button>
         </span>
       </CardHeader>
-      <div className="space-y-4 p-4">
+      <div className="benchmark-body">
         {problem && <Message tone="bad">{problem}</Message>}
         {running && status && (
           <Message>
@@ -89,7 +90,7 @@ export default function ClassicBenchmarks() {
         )}
         {report && !metrics && <Message title="No results yet">Run the benchmark to create them.</Message>}
         {metrics && (
-          <dl className="grid grid-cols-2 gap-4 md:grid-cols-5">
+          <dl className="benchmark-numbers">
             {[
               ["Lenient accuracy", percent(metrics.execution_accuracy)],
               ["Strict accuracy", percent(metrics.execution_accuracy_strict)],
@@ -98,20 +99,20 @@ export default function ClassicBenchmarks() {
               ["Average time", `${(metrics.avg_latency_ms / 1000).toFixed(1)} s`],
             ].map(([label, value]) => (
               <div key={label}>
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+                <dt className="small-text muted-text">{label}</dt>
+                <dd className="benchmark-number">{value}</dd>
               </div>
             ))}
           </dl>
         )}
         {runs.on && runs.off && (
-          <p className="text-sm text-muted-foreground">
+          <p className="small-text muted-text">
             Last run with retrieval: {percent(runs.on.metrics.execution_accuracy)}. Last run without:{" "}
             {percent(runs.off.metrics.execution_accuracy)} (lenient).
           </p>
         )}
         {ablation?.ablation?.summary && (
-          <ul className="text-sm text-muted-foreground">
+          <ul className="small-text muted-text">
             {Object.values(ablation.ablation.summary).map((row) => (
               <li key={row.label}>
                 {row.label}: {percent(row.execution_accuracy)} of {row.n}, {Math.round(row.avg_prompt_tokens)} prompt tokens
@@ -120,26 +121,26 @@ export default function ClassicBenchmarks() {
           </ul>
         )}
         {history?.latest && (
-          <p className="text-sm text-muted-foreground">
+          <p className="small-text muted-text">
             Replay of {history.latest.prompts} past questions: retrieval fixed {history.latest.fixed} and broke {history.latest.broke}.
           </p>
         )}
         {report?.cases?.length > 0 && (
           <details>
-            <summary className="font-medium">All {report.cases.length} questions</summary>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <Input className="max-w-xs" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search questions" aria-label="Search questions" />
+            <summary className="benchmark-summary">All {report.cases.length} questions</summary>
+            <div className="benchmark-filters">
+              <Input className="benchmark-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search questions" aria-label="Search questions" />
               <Select label="Show" value={show} onChange={(e) => setShow(e.target.value)}>
                 <option value="all">All</option>
                 <option value="passed">Passed</option>
                 <option value="failed">Failed</option>
               </Select>
             </div>
-            <ul className="mt-3 divide-y">
+            <ul className="benchmark-questions divided-list">
               {cases.map((c) => (
                 <li key={c.id}>
-                  <details className="py-2">
-                    <summary className="text-sm">
+                  <details className="benchmark-question">
+                    <summary className="small-text">
                       <Badge tone={c.exec_accuracy ? "good" : "bad"}>{c.exec_accuracy ? "passed" : "failed"}</Badge> {c.prompt}
                     </summary>
                     <SqlBlock sql={c.generated_sql || "-- no SQL"} />

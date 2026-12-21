@@ -1,0 +1,8 @@
+/* The line with "masked for this role" and "groups under 10 patients are not shown" */
+.answer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}

@@ -1,0 +1,26 @@
+/* The chart itself is drawn by Recharts; this is the space around it */
+.result-chart {
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+}
+.result-chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.result-chart-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.result-chart-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.result-chart-area {
+  height: 18rem; /* Recharts fills the height it is given */
+}

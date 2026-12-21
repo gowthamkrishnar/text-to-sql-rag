@@ -1,5 +1,5 @@
 import { ClipboardList, Microscope, ShieldCheck, Stethoscope } from "lucide-react";
-import { cn } from "@/lib/utils";
+import "./RoleSwitcher.css";
 
 const ROLES = {
   clinician: { label: "Clinician", icon: Stethoscope, short: "Own patients only" },
@@ -11,7 +11,7 @@ const ROLES = {
 // users: [{username, role, description, datasets}] from the backend. selected: username.
 export function RoleSwitcher({ users, dataset, selected, onSelect }) {
   return (
-    <div role="radiogroup" aria-label="Signed in as" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div role="radiogroup" aria-label="Signed in as" className="role-switcher">
       {users.map((user) => {
         const role = ROLES[user.role] || { label: user.role, icon: ShieldCheck, short: "" };
         const Icon = role.icon;
@@ -25,16 +25,13 @@ export function RoleSwitcher({ users, dataset, selected, onSelect }) {
             aria-checked={active}
             title={user.description}
             onClick={() => onSelect(user.username)}
-            className={cn(
-              "flex items-start gap-3 rounded-lg border bg-card px-3 py-3 text-left",
-              active ? "border-primary ring-1 ring-primary" : "hover:bg-muted",
-            )}
+            className="role-button"
           >
-            <Icon className={cn("mt-0.5 size-5 shrink-0", active ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
-            <span className="min-w-0">
-              <span className="block font-medium">{role.label}</span>
-              <span className="block text-sm text-muted-foreground">{noAccess ? "No access to this dataset" : role.short}</span>
-              <span className="block truncate text-xs text-muted-foreground">{user.username}</span>
+            <Icon className="role-icon" aria-hidden="true" />
+            <span className="role-text">
+              <span className="role-name">{role.label}</span>
+              <span className="small-text muted-text">{noAccess ? "No access to this dataset" : role.short}</span>
+              <span className="role-user tiny-text muted-text">{user.username}</span>
             </span>
           </button>
         );

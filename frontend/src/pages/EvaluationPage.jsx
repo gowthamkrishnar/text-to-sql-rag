@@ -4,6 +4,8 @@ import ClassicBenchmarks from "@/components/classic/ClassicBenchmarks";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Message } from "@/components/ui/message";
 import { getResult, getResultList } from "@/lib/api";
+import "@/components/shared/data-table.css";
+import "./EvaluationPage.css";
 
 // Every number on this page comes from a file in results/clinical/. Nothing is typed in here.
 
@@ -13,22 +15,20 @@ const interval = (w) => (w && w.n ? `${w.low} to ${w.high}%` : "");
 
 function Table({ head, rows }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+    <div className="table-scroll">
+      <table className="data-table">
         <thead>
-          <tr className="border-b bg-muted/60 text-left">
+          <tr>
             {head.map((h) => (
-              <th key={h} className="px-4 py-2 font-medium">
-                {h}
-              </th>
+              <th key={h}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-b last:border-0">
+            <tr key={i}>
               {row.map((cell, j) => (
-                <td key={j} className="px-4 py-2 tabular-nums">
+                <td key={j} className="number-cell">
                   {cell}
                 </td>
               ))}
@@ -42,9 +42,9 @@ function Table({ head, rows }) {
 
 function ScaleChart({ title, data, lines, unit }) {
   return (
-    <figure className="min-w-0 px-4 py-4">
-      <figcaption className="mb-2 text-sm font-medium">{title}</figcaption>
-      <div className="h-64">
+    <figure className="scale-chart">
+      <figcaption className="scale-chart-title">{title}</figcaption>
+      <div className="scale-chart-area">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ right: 16 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -68,7 +68,7 @@ function ScaleChart({ title, data, lines, unit }) {
               labelFormatter={(t) => `${t} tables`}
               contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }}
             />
-            <Legend formatter={(text) => <span className="text-sm text-foreground">{text}</span>} />
+            <Legend formatter={(text) => <span className="scale-chart-legend">{text}</span>} />
             {lines.map((name, i) => (
               <Line key={name} dataKey={name} stroke={`var(--chart-${i + 1})`} strokeWidth={2} dot={{ r: 4 }} connectNulls isAnimationActive={false} />
             ))}
@@ -108,7 +108,7 @@ export default function EvaluationPage() {
   }, []);
 
   if (problem) return <Message tone="bad" title="Results could not be loaded">{problem}</Message>;
-  if (!files) return <p className="text-muted-foreground">Loading saved results</p>;
+  if (!files) return <p className="muted-text">Loading saved results</p>;
 
   // "ehrsql_test_gemini" -> "Gemini"; files of one kind, one per model
   const ofKind = (prefix) => Object.entries(files).filter(([name]) => name.startsWith(prefix) && files[name].summary);
@@ -128,10 +128,10 @@ export default function EvaluationPage() {
   const armName = (r) => (r.arm === "retrieval" ? "retrieval" : "full schema");
 
   return (
-    <div className="space-y-6">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold">Evaluation</h1>
-        <p className="mt-1 text-muted-foreground">
+    <div className="evaluation-page">
+      <div className="page-header">
+        <h1 className="page-title">Evaluation</h1>
+        <p className="page-intro">
           Read live from the files in results/clinical. Ranges are 95% Wilson intervals: where the true value plausibly lies.
         </p>
       </div>
@@ -214,7 +214,7 @@ export default function EvaluationPage() {
       {(recall || accuracy) && (
         <Card>
           <CardHeader title="Does retrieval still work with many tables?" note="EHRSQL questions while unrelated tables are added" />
-          <div className="grid lg:grid-cols-3">
+          <div className="scale-charts">
             {recall && (
               <ScaleChart
                 title="Prompt contains every needed table"
@@ -261,7 +261,7 @@ export default function EvaluationPage() {
               spider.summary[arm]?.input_tokens.median ?? "not measured",
             ])}
           />
-          <p className="border-t px-4 py-3 text-sm text-muted-foreground">
+          <p className="table-footnote">
             Every needed table found: {share(spider.summary.all_gold_tables_found)} of the tasks with published reference SQL.
           </p>
         </Card>

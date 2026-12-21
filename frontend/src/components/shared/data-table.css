@@ -1,0 +1,29 @@
+/* Every table with data: the answer (ResultsTable.jsx) and the results (EvaluationPage.jsx) */
+.table-scroll {
+  overflow-x: auto; /* a table that is too wide scrolls sideways, the page does not */
+}
+.data-table {
+  width: 100%;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.data-table th,
+.data-table td {
+  padding: 0.5rem 1rem;
+}
+.data-table th {
+  font-weight: 500;
+  text-align: left;
+}
+.data-table tr {
+  border-bottom: 1px solid var(--border);
+}
+.data-table thead tr {
+  background: color-mix(in oklab, var(--muted) 60%, transparent); /* 60% of the colour */
+}
+.data-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.number-cell {
+  font-variant-numeric: tabular-nums;
+}

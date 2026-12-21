@@ -1,5 +1,6 @@
 import { Check, Minus, X } from "lucide-react";
-import { cn, formatMs } from "@/lib/utils";
+import { formatMs } from "@/lib/utils";
+import "./PipelineTrace.css";
 
 // The LangGraph steps in order. `name` is what the backend calls the step.
 const STEPS = [
@@ -22,34 +23,34 @@ function statusOf(step, result) {
 }
 
 const LOOK = {
-  passed: { icon: Check, dot: "bg-good-soft text-good", word: "passed" },
-  stopped: { icon: X, dot: "bg-bad-soft text-bad", word: "stopped here" },
-  skipped: { icon: Minus, dot: "bg-muted text-muted-foreground", word: "not reached" },
+  passed: { icon: Check, word: "passed" },
+  stopped: { icon: X, word: "stopped here" },
+  skipped: { icon: Minus, word: "not reached" },
 };
 
 export function PipelineTrace({ result }) {
   const longest = Math.max(1, ...Object.values(result.step_ms || {}));
   return (
-    <ol className="px-4 py-4">
+    <ol className="pipeline">
       {STEPS.map((step, i) => {
         const status = statusOf(step, result);
-        const { icon: Icon, dot, word } = LOOK[status];
+        const { icon: Icon, word } = LOOK[status];
         const ms = result.step_ms?.[step.name];
         return (
-          <li key={step.name} className="relative flex gap-3 pb-4 last:pb-0" title={step.what}>
-            {i < STEPS.length - 1 && <span className="absolute top-7 bottom-1 left-3 w-px bg-border" aria-hidden="true" />}
-            <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", dot)}>
-              <Icon className="size-3.5" aria-hidden="true" />
+          <li key={step.name} className={`pipeline-step ${status}`} title={step.what}>
+            {i < STEPS.length - 1 && <span className="pipeline-line" aria-hidden="true" />}
+            <span className="pipeline-dot">
+              <Icon aria-hidden="true" />
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className={cn("font-medium", status === "skipped" && "text-muted-foreground")}>{step.label}</span>
-                <span className="text-sm tabular-nums text-muted-foreground">{status === "skipped" ? word : formatMs(ms)}</span>
+            <div className="pipeline-body">
+              <div className="pipeline-heading">
+                <span className="pipeline-name">{step.label}</span>
+                <span className="pipeline-time">{status === "skipped" ? word : formatMs(ms)}</span>
               </div>
-              {status === "stopped" && <p className="text-sm text-bad">{word}</p>}
+              {status === "stopped" && <p className="pipeline-stopped-text">{word}</p>}
               {status !== "skipped" && ms !== undefined && (
-                <div className="mt-1 h-1 rounded bg-muted">
-                  <div className="h-1 rounded bg-primary" style={{ width: `${Math.max(1, (100 * ms) / longest)}%` }} />
+                <div className="meter">
+                  <div className="meter-fill" style={{ width: `${Math.max(1, (100 * ms) / longest)}%` }} />
                 </div>
               )}
             </div>

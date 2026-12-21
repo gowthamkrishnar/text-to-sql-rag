@@ -1,0 +1,55 @@
+.api-key {
+  display: block;
+  max-width: 28rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* The question box */
+.question-input {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+.question-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.snapshot-note {
+  margin-top: 0.75rem;
+}
+
+/* The answer: one column on a phone; on a wide screen the pipeline panel moves to the right */
+.answer-layout {
+  display: grid;
+  align-items: start;
+  gap: 1.25rem;
+}
+.answer-column {
+  min-width: 0;
+}
+.executed-sql {
+  border-top: 1px solid var(--border);
+}
+.executed-sql summary {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.audit-note {
+  padding: 0 0.25rem;
+}
+
+@media (min-width: 40rem) {
+  .ask-button {
+    margin-left: auto;
+  }
+}
+@media (min-width: 64rem) {
+  .answer-layout {
+    grid-template-columns: minmax(0, 1fr) 20rem; /* the rest, and 20rem for the panels */
+  }
+}

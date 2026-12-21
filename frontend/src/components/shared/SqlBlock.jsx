@@ -1,22 +1,23 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import "./SqlBlock.css";
 
 const KEYWORDS =
   /^(select|from|where|and|or|not|in|is|null|join|left|right|inner|outer|on|group|by|order|having|limit|as|with|case|when|then|else|end|distinct|union|all|exists|between|like|ilike|asc|desc|over|partition|filter|cast|interval|extract)$/i;
 const FUNCTIONS = /^(count|sum|avg|min|max|coalesce|row_number|dense_rank|date_trunc|strftime|round|datetime|date)$/i;
 
-// Cut the SQL into strings, words, numbers and everything else, and give each kind its own colour.
+// Cut the SQL into strings, words, numbers and everything else, and give each kind its own class (the colours are in SqlBlock.css).
 export function Highlighted({ sql }) {
   const parts = sql.match(/'(?:[^']|'')*'|[A-Za-z_]\w*|\d+(?:\.\d+)?|\s+|[^\sA-Za-z_\d']+|'/g) || [];
   return parts.map((part, i) => {
-    let color = "";
-    if (part.startsWith("'")) color = "text-good";
-    else if (KEYWORDS.test(part)) color = "text-primary font-semibold";
-    else if (FUNCTIONS.test(part)) color = "text-warn";
-    else if (/^\d/.test(part)) color = "text-warn";
+    let kind;
+    if (part.startsWith("'")) kind = "sql-string";
+    else if (KEYWORDS.test(part)) kind = "sql-keyword";
+    else if (FUNCTIONS.test(part)) kind = "sql-function";
+    else if (/^\d/.test(part)) kind = "sql-number";
     return (
-      <span key={i} className={color}>
+      <span key={i} className={kind}>
         {part}
       </span>
     );
@@ -43,11 +44,11 @@ export function SqlBlock({ sql }) {
   }
 
   return (
-    <div className="relative">
-      <pre className="overflow-x-auto px-4 py-3 pr-14 font-mono text-sm leading-6 whitespace-pre-wrap break-words">
+    <div className="sql-block">
+      <pre className="sql-code">
         <Highlighted sql={layoutSql(sql)} />
       </pre>
-      <Button variant="ghost" size="icon" className="absolute right-2 top-2" onClick={copy} aria-label="Copy SQL">
+      <Button variant="ghost" size="icon" className="sql-copy-button" onClick={copy} aria-label="Copy SQL">
         {copied ? <Check /> : <Copy />}
       </Button>
     </div>

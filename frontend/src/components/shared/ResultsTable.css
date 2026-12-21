@@ -1,0 +1,51 @@
+/* Only for the answer table; the general table rules are in data-table.css */
+.results-table th {
+  white-space: nowrap;
+}
+.results-table td {
+  max-width: 28rem;
+}
+.no-rows {
+  padding: 1.5rem 1rem;
+  color: var(--muted-foreground);
+}
+
+/* A cell whose value is hidden: "masked" or "suppressed (n < 10)" */
+.hidden-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+.hidden-value svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.hidden-value-masked {
+  background: color-mix(in oklab, var(--foreground) 85%, transparent);
+  color: var(--background);
+}
+.hidden-value-suppressed {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* "Page 1 of 3" and the two buttons */
+.table-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.table-pages-buttons {
+  display: flex;
+  gap: 0.5rem;
+}

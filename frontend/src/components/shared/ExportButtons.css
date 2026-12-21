@@ -1,0 +1,16 @@
+.export-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.export-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+}
+.export-error {
+  color: var(--bad);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}

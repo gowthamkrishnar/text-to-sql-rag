@@ -1,0 +1,56 @@
+/* Four role buttons: two per row on a phone, four on a wide screen */
+.role-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.role-button {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  text-align: left;
+}
+.role-icon {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+  color: var(--muted-foreground);
+}
+.role-text {
+  min-width: 0;
+}
+.role-text span {
+  display: block;
+}
+.role-name {
+  font-weight: 500;
+}
+.role-user {
+  overflow: hidden;
+  text-overflow: ellipsis; /* a long name ends in ... */
+  white-space: nowrap;
+}
+
+/* The selected role. aria-checked is set in the component and also read by screen readers. */
+.role-button[aria-checked="true"] {
+  box-shadow: 0 0 0 1px var(--primary); /* a coloured line around the grey border */
+}
+.role-button[aria-checked="true"] .role-icon {
+  color: var(--primary);
+}
+
+@media (hover: hover) {
+  .role-button[aria-checked="false"]:hover {
+    background: var(--muted);
+  }
+}
+@media (min-width: 64rem) {
+  .role-switcher {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

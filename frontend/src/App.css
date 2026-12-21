@@ -1,0 +1,81 @@
+/* The frame around every page: the bar at the top and the space for the page */
+.app {
+  min-height: 100vh;
+}
+.top-bar {
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.top-bar-content,
+.page {
+  max-width: 80rem;
+  margin: 0 auto; /* centred */
+}
+.top-bar-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem; /* between rows, between columns */
+  padding: 0.5rem 1rem;
+}
+.page {
+  padding: 1.5rem 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.brand img {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* On a phone the links get their own line below the name (order: last, full width) */
+.main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  order: 1;
+  width: 100%;
+  margin: 0 -0.5rem;
+}
+.main-nav a {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.main-nav a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+}
+.theme-button {
+  margin-left: auto; /* pushes the button to the right */
+}
+
+@media (hover: hover) {
+  .main-nav a:not([aria-current="page"]):hover {
+    color: var(--foreground);
+  }
+}
+
+@media (min-width: 40rem) {
+  .top-bar-content,
+  .page {
+    padding-right: 1.5rem;
+    padding-left: 1.5rem;
+  }
+}
+
+/* From tablet width on: name, links and button in one line */
+@media (min-width: 48rem) {
+  .main-nav {
+    flex: 1;
+    order: 0;
+    width: auto;
+  }
+}

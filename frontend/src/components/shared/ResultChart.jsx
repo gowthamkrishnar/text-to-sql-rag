@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { formatValue } from "@/lib/utils";
+import "./ResultChart.css";
 
 const isNumber = (v) => typeof v === "number";
 const hidden = (v) => typeof v === "string" && (v === "[MASKED]" || v.startsWith("suppressed (n <"));
@@ -30,12 +31,12 @@ export function ResultChart({ columns, rows }) {
   const Chart = type === "line" ? LineChart : BarChart;
 
   return (
-    <div className="border-t px-4 py-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">
+    <div className="result-chart">
+      <div className="result-chart-header">
+        <h3 className="result-chart-title">
           {y} by {chart.x}
         </h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="result-chart-buttons">
           {chart.values.length > 1 &&
             chart.values.map((c) => (
               <Button key={c} size="sm" aria-pressed={c === y} variant={c === y ? "primary" : "outline"} onClick={() => setChosen(c)}>
@@ -47,7 +48,7 @@ export function ResultChart({ columns, rows }) {
           </Button>
         </div>
       </div>
-      <div className="h-72">
+      <div className="result-chart-area">
         <ResponsiveContainer width="100%" height="100%">
           <Chart data={chart.data} margin={{ left: 4, right: 12, top: 8 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />

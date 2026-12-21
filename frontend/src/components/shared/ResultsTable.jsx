@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { EyeOff, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn, formatValue } from "@/lib/utils";
+import { formatValue } from "@/lib/utils";
+import "./data-table.css";
+import "./ResultsTable.css";
 
 const PAGE = 15;
 
@@ -9,15 +11,15 @@ const PAGE = 15;
 function Cell({ value }) {
   if (value === "[MASKED]") {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-foreground/85 px-2 text-xs leading-5 text-background">
-        <Lock className="size-3" aria-hidden="true" /> masked
+      <span className="hidden-value hidden-value-masked">
+        <Lock aria-hidden="true" /> masked
       </span>
     );
   }
   if (typeof value === "string" && value.startsWith("suppressed (n <")) {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-warn-soft px-2 text-xs leading-5 text-warn">
-        <EyeOff className="size-3" aria-hidden="true" /> {value}
+      <span className="hidden-value hidden-value-suppressed">
+        <EyeOff aria-hidden="true" /> {value}
       </span>
     );
   }
@@ -27,7 +29,7 @@ function Cell({ value }) {
 export function ResultsTable({ columns, rows }) {
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState(null); // {column, down}
-  if (!rows.length) return <p className="px-4 py-6 text-muted-foreground">The query ran, but no rows matched.</p>;
+  if (!rows.length) return <p className="no-rows">The query ran, but no rows matched.</p>;
 
   const sorted = [...rows];
   if (sort) {
@@ -42,12 +44,12 @@ export function ResultsTable({ columns, rows }) {
 
   return (
     <div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="table-scroll">
+        <table className="data-table results-table">
           <thead>
-            <tr className="border-b bg-muted/60 text-left">
+            <tr>
               {columns.map((c) => (
-                <th key={c} className="px-4 py-2 font-medium whitespace-nowrap">
+                <th key={c}>
                   <button
                     type="button"
                     onClick={() => setSort({ column: c, down: sort?.column === c && !sort.down })}
@@ -61,9 +63,9 @@ export function ResultsTable({ columns, rows }) {
           </thead>
           <tbody>
             {visible.map((row, i) => (
-              <tr key={i} className="border-b last:border-0">
+              <tr key={i}>
                 {columns.map((c) => (
-                  <td key={c} className={cn("px-4 py-2 max-w-md", typeof row[c] === "number" && "tabular-nums")}>
+                  <td key={c} className={typeof row[c] === "number" ? "number-cell" : undefined}>
                     <Cell value={row[c]} />
                   </td>
                 ))}
@@ -73,11 +75,11 @@ export function ResultsTable({ columns, rows }) {
         </table>
       </div>
       {pages > 1 && (
-        <div className="flex items-center justify-between gap-2 border-t px-4 py-2 text-sm text-muted-foreground">
+        <div className="table-pages">
           <span>
             Page {page + 1} of {pages}
           </span>
-          <span className="flex gap-2">
+          <span className="table-pages-buttons">
             <Button size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Previous
             </Button>

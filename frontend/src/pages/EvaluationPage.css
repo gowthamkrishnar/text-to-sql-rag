@@ -1,0 +1,39 @@
+.evaluation-page > :not(:last-child) {
+  margin-bottom: 1.5rem;
+}
+
+/* Three charts: below each other on a phone, side by side on a wide screen */
+.scale-charts {
+  display: grid;
+}
+.scale-chart {
+  min-width: 0;
+  padding: 1rem;
+}
+.scale-chart-title {
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.scale-chart-area {
+  height: 16rem;
+}
+.scale-chart-legend {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.table-footnote {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@media (min-width: 64rem) {
+  .scale-charts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

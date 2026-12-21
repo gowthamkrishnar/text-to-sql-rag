@@ -1,0 +1,30 @@
+.sql-block {
+  position: relative; /* the copy button is placed inside this box */
+}
+.sql-code {
+  overflow-x: auto;
+  padding: 0.75rem 3.5rem 0.75rem 1rem; /* space on the right for the copy button */
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  overflow-wrap: break-word;
+  white-space: pre-wrap; /* keep our line breaks, but wrap long lines */
+}
+.sql-copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+/* The colours of the SQL words */
+.sql-keyword {
+  color: var(--primary);
+  font-weight: 600;
+}
+.sql-string {
+  color: var(--good);
+}
+.sql-function,
+.sql-number {
+  color: var(--warn);
+}

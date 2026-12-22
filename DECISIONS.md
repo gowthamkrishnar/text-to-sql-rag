@@ -219,4 +219,5 @@ Choices made without asking, and why. The safer or simpler option was taken when
 - One global file (`index.css`: colours, reset, shared classes) and one CSS file next to each component. No CSS modules: normal class names are easier to follow for a beginner, and the first word of each name says where it belongs.
 - The HTML structure was not changed, so old and new could be compared element by element: 28 page states, at 1280, 800 and 375 pixels, light and dark. Every visible element has the same position, size and colours.
 - Found by that comparison and fixed: a coloured instead of grey border on the selected role, and 4 extra pixels in the message for a missing table search.
+- One intended change afterwards (22 December 2026): the Dataset list was wider than a phone screen, already with Tailwind, so the clinical page scrolled sideways. It now stays inside its box. At 800 and 1280 pixels nothing moved.
 - Older reports (`PROJECT_REPORT.md`, `docs/PROJECT_DOSSIER.md`, `docs/CODEBASE_ANALYSIS.md`, the Review II files) still name Tailwind. They describe the earlier Next.js version and are kept as they were.

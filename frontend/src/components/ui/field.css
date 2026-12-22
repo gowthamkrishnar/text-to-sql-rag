@@ -24,6 +24,7 @@
 .labelled-field {
   display: flex;
   flex-direction: column;
+  max-width: 100%; /* a long option must not make the list wider than the page on a phone */
   gap: 0.25rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
